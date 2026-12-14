@@ -745,3 +745,11 @@ body.is--ready .hero__company { transform: none; }
   100% { transform: translate3d(3%, 1.5%, 0) rotate(1.5deg) scale(1.02); }
 }
 @media (prefers-reduced-motion: reduce) { .about__lines { animation: none; } }
+
+/* ---- about: squares that come together behind the heading ---- */
+.about__squares {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: 0; top: 0; width: 100%; max-width: none; height: min(150%, calc(var(--vh) * 120));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 42%, transparent 82%);
+          mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 42%, transparent 82%);
+}

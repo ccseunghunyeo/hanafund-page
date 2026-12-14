@@ -573,6 +573,99 @@ function initPrayer() {
   });
 }
 
+const ABOUT_BG = "squares";
+
+/* ---------- About: scattered squares that come together into one grid as you scroll in ---------- */
+// The finished grid echoes the team poster: a faint checkerboard in its greys with a few cyan
+// cells. Tied to the scroll (scrolling back up scatters them again); one cheap canvas redraw
+// per scroll frame, and only while the section is entering.
+function initAboutSquares() {
+  const section = document.getElementById("about");
+  if (!section) return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "about__squares";
+  canvas.setAttribute("aria-hidden", "true");
+  section.prepend(canvas);
+  const ctx = canvas.getContext("2d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const GREYS = ["91,86,84", "75,77,80", "120,118,116"];   // the poster's tile greys
+  let cells = [], cw = 0, ch = 0, dpr = 1, progress = still ? 1 : 0;
+
+  // deterministic pseudo-random numbers, so the layout is the same on every visit
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+  function build() {
+    cw = canvas.clientWidth; ch = canvas.clientHeight;
+    if (!cw || !ch) return false;
+    dpr = Math.min(devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    seed = 7;
+    const size = cw < 700 ? 22 : 34, gap = Math.round(size * 0.14), step = size + gap;
+    const cols = Math.ceil(cw / step) + 1, rows = Math.ceil(ch / step) + 1;
+    const ox = (cw - cols * step) / 2, cx = cw / 2, cy = ch * 0.32;
+    cells = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const on = (i + j) % 2 === 0 ? rnd() < 0.72 : rnd() < 0.12;   // mostly a checkerboard
+      if (!on) continue;
+      const x = ox + i * step, y = j * step;
+      // start scattered outwards from the middle, turned and smaller
+      const dx = x - cx, dy = y - cy, len = Math.hypot(dx, dy) || 1;
+      const far = 160 + rnd() * 520;
+      cells.push({
+        x, y, size,
+        sx: x + (dx / len) * far + (rnd() - 0.5) * 220,
+        sy: y + (dy / len) * far * 0.6 + (rnd() - 0.5) * 260,
+        rot: (rnd() - 0.5) * Math.PI,
+        delay: rnd() * 0.45,
+        color: rnd() < 0.07 ? "102,230,255" : GREYS[Math.floor(rnd() * GREYS.length)],
+        alpha: 0.07 + rnd() * 0.09,
+      });
+      if (cells[cells.length - 1].color === "102,230,255") cells[cells.length - 1].alpha = 0.32;
+    }
+    return true;
+  }
+
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    for (const c of cells) {
+      const t = ease(Math.min(1, Math.max(0, (progress - c.delay) / 0.55)));
+      if (t <= 0.001) continue;
+      const x = c.sx + (c.x - c.sx) * t, y = c.sy + (c.y - c.sy) * t;
+      const s = c.size * (0.45 + 0.55 * t), r = c.rot * (1 - t);
+      ctx.fillStyle = `rgba(${c.color},${(c.alpha * Math.min(1, t * 1.6)).toFixed(3)})`;
+      if (r) {
+        ctx.save();
+        ctx.translate(x + c.size / 2, y + c.size / 2); ctx.rotate(r);
+        ctx.fillRect(-s / 2, -s / 2, s, s);
+        ctx.restore();
+      } else ctx.fillRect(x + (c.size - s) / 2, y + (c.size - s) / 2, s, s);
+    }
+  }
+
+  let lastW = 0, t = 0;
+  new ResizeObserver(() => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (Math.round(canvas.clientWidth) === lastW) return;   // ignore height-only changes
+      lastW = Math.round(canvas.clientWidth);
+      if (build()) draw();
+    }, lastW ? 200 : 0);
+  }).observe(canvas);
+
+  if (still) return;
+  let raf = 0;
+  ScrollTrigger.create({
+    trigger: section, start: "top 95%", end: "top 20%",
+    onUpdate: (self) => {
+      progress = self.progress;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
+    },
+  });
+}
+
 /* ---------- About: faint contour lines of Egypt drifting behind the heading ---------- */
 // Drawn once into a canvas (redrawn only when the width changes); the drift is a CSS animation
 // of the whole canvas, so it costs nothing while scrolling.
@@ -647,7 +740,9 @@ function heroScroll() {
   //   1.7 – …   one STEP per city, then a short hold
   const STEP = 0.7, INTRO = 1.7, HOLD = 0.4;
   const map = initMap();
-  initAboutLines(map);
+  // background behind the about heading: "squares" (scattered squares that assemble into a grid
+  // as you scroll in) or "lines" (faint drifting contour lines)
+  if (ABOUT_BG === "lines") initAboutLines(map); else initAboutSquares();
   const wrap = document.querySelector(".clients__content-wrap");
   const total = INTRO + STOPS.length * STEP + HOLD;
   // section height = wrap height (wrap overlaps the sticky title by 100vh)
