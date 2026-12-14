@@ -941,7 +941,7 @@ const PRODUCTS = [
 
 /* ---------- Ordering: form -> your Google Sheet (via Google Apps Script), pay by bank transfer ---------- */
 // Paste the web-app URL from Apps Script here (see apps-script/README.md). Leave "" until then.
-const ORDER_ENDPOINT = "";
+const ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycbzh1tA7mwURnQD0RpR5blahH4y79p3ASxOfu3nbeEtYgqVGxgEzz60D4pswdvJt4kvJZg/exec";
 const BANK = { name: "토스뱅크", number: "1000-7614-5098" };
 // what can be ordered; ids and prices must match PRICES in apps-script/Code.gs
 const ORDER_OPTIONS = [
