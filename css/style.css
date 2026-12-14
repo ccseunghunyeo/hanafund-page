@@ -814,8 +814,24 @@ body.is--ready .hero__company { transform: none; }
 .order__field textarea { resize: vertical; min-height: 5.5rem; }
 .order__field input:focus, .order__field textarea:focus { outline: none; border-color: var(--black); box-shadow: 0 0 0 1px var(--black); }
 .order__pickup { padding: .875rem 1rem; border-radius: .25rem; background: #f3f3f1; font-size: 15px; line-height: 1.5; }
-.order__consent { display: flex; gap: .625rem; align-items: flex-start; font-size: 14px; line-height: 1.5; color: #444; cursor: pointer; }
-.order__consent input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .1rem; accent-color: var(--black); }
+.order__consent {
+  display: flex; gap: .75rem; align-items: flex-start; padding: .875rem 1rem;
+  border: 1px solid #bdbdbd; border-radius: .25rem; font-size: 15px; line-height: 1.5; color: #333; cursor: pointer;
+  transition: border-color .2s, background-color .2s;
+}
+.order__consent:hover { border-color: var(--black); }
+.order__consent:has(input:checked) { border-color: var(--black); background: #f7f7f5; }
+.order__consent.is--error { border-color: #d33; background: #fdf3f3; }
+/* drawn by hand: the base styles remove the browser's own checkbox look */
+.order__consent input {
+  -webkit-appearance: none; appearance: none; flex: none; width: 1.5rem; height: 1.5rem; margin: 0;
+  border: 2px solid var(--black); border-radius: .25rem; background: var(--white) center / 70% no-repeat; cursor: pointer;
+}
+.order__consent input:checked {
+  background-color: var(--black);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.order__consent input:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
 .order__trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .order__error { padding: .75rem 1rem; border-radius: .25rem; background: #fdecec; color: #b42318; font-size: 15px; font-weight: 500; }
 .order__error[hidden] { display: none; }

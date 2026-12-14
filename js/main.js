@@ -1032,7 +1032,13 @@ function initOrder() {
     if (!name) { f.name.focus(); return showError("이름을 적어 주세요."); }
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 9 || digits.length > 11) { f.phone.focus(); return showError("연락처를 확인해 주세요. 예: 010-1234-5678"); }
-    if (!f.consent.checked) return showError("개인정보 수집에 동의해 주세요.");
+    const consentBox = f.consent.closest(".order__consent");
+    if (!f.consent.checked) {
+      consentBox.classList.add("is--error");
+      consentBox.scrollIntoView({ block: "center", behavior: "smooth" });
+      f.consent.focus({ preventScroll: true });
+      return showError("위의 개인정보 수집 동의 칸에 체크해 주세요.");
+    }
     if (!ORDER_ENDPOINT) return showError("주문 접수가 아직 연결되지 않았어요. 잠시 후 다시 시도해 주세요.");
     showError("");
 
@@ -1058,6 +1064,10 @@ function initOrder() {
     } finally {
       submit.disabled = false; submit.textContent = "주문 신청하기";
     }
+  });
+  const consent = form.elements.consent;
+  consent.addEventListener("change", () => {
+    if (consent.checked) { consent.closest(".order__consent").classList.remove("is--error"); showError(""); }
   });
   update();
 }
