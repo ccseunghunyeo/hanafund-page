@@ -1,8 +1,11 @@
 # Connecting the order form to your Google Sheet
 
 The order form on the site sends each order to a small Google Apps Script that you run
-from your own Google account. The script writes one row per order to a tab named **주문**
-in your Sheet. No database, no server, no cost.
+from your own Google account. No database, no server, no cost. The script keeps two tabs:
+
+- **주문**: one row per order: 접수 시각, 주문 번호, 이름, 연락처, then **one column per product
+  with the quantity**, 합계, 입금자명, 메모, and 입금 확인 / 수령 완료 checkboxes.
+- **상품별 합계**: total quantity of each product (all orders, paid, picked up), filled in by formulas.
 
 ## One-time setup (about 5 minutes)
 
