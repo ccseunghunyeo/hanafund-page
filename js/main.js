@@ -573,7 +573,7 @@ function initPrayer() {
   });
 }
 
-const ABOUT_BG = "squares";
+const ABOUT_BG = "lines";
 
 /* ---------- About: scattered squares that come together into one grid as you scroll in ---------- */
 // The finished grid echoes the team poster: a faint checkerboard in its greys with a few cyan
