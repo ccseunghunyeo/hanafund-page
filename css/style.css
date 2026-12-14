@@ -185,6 +185,12 @@ html.lenis, html.lenis body { height: auto; }
 }
 .banner__row { display: flex; gap: .3125rem; flex-wrap: wrap; }
 .banner__text { padding: 0 .25rem .25rem; color: rgba(255,255,255,.75); text-align: left; }
+/* phones and tablets: no live blur behind the moving header (the blur is recalculated every frame
+   while it scrolls, the main cause of stutter there); slightly darker glass instead */
+@media (hover: none) {
+  .banner { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.7); }
+  .button[data-variant="glass"] { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.24); }
+}
 
 .logo { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .5rem; }
 .hero__cta { margin-left: auto; }
@@ -585,7 +591,11 @@ body.is--ready .hero__company { transform: none; }
     linear-gradient(#000 0%, rgba(0,0,0,.75) 22%, rgba(0,0,0,0) 48%);
 }
 @media (width <= 767px) {
-  .footer__shade { background: linear-gradient(rgba(0,0,0,0) 70%, rgba(0,0,0,.6) 100%), linear-gradient(#000 0%, rgba(0,0,0,.8) 55%, rgba(0,0,0,0) 85%); }
+  /* phones: a light fade only behind the text, so the pyramids stay visible */
+  .footer__shade { background: linear-gradient(rgba(0,0,0,0) 72%, rgba(0,0,0,.5) 100%), linear-gradient(rgba(0,0,0,.62) 0%, rgba(0,0,0,.32) 34%, rgba(0,0,0,0) 56%); }
+  .footer__bg { filter: brightness(1.12); }
+  .footer__wrapper, .footer__countdown { text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+  .footer__logo { text-shadow: none; }
 }
 .footer__wrapper { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 0 calc(var(--page-gutter) + 1.25rem) 1.25rem; }
 .footer__item > .text-p { color: rgba(255,255,255,.6); }
@@ -733,12 +743,11 @@ body.is--ready .hero__company { transform: none; }
   left: -8%; top: 0; width: 116%; max-width: none; height: min(150%, calc(var(--vh) * 130));
   opacity: 0; transition: opacity 1.6s ease-out;
   /* strongest behind the heading, fading out before the poster */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 38%, transparent 78%);
-          mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 38%, transparent 78%);
   animation: about-drift 46s ease-in-out infinite alternate;
   will-change: transform;
 }
 .about__lines.is--drawn { opacity: 1; }
+.about__lines.is--paused { animation-play-state: paused; }
 @keyframes about-drift {
   0%   { transform: translate3d(-2.5%, 0, 0) rotate(-1.5deg) scale(1); }
   50%  { transform: translate3d(1.5%, -2%, 0) rotate(0deg) scale(1.04); }

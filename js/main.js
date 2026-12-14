@@ -19,6 +19,9 @@ const lenis = new Lenis({
   smoothWheel: true,
   anchors: true,
 });
+// phones: the browser bar sliding in/out resizes the window; don't recalculate every scroll
+// animation for that (it causes a jump mid-swipe). Real resizes and rotations still do.
+ScrollTrigger.config({ ignoreMobileResize: true });
 lenis.on("scroll", ScrollTrigger.update);
 gsap.ticker.add((t) => lenis.raf(t * 1000));
 gsap.ticker.lagSmoothing(0);
@@ -75,11 +78,11 @@ function heroIntro() {
 
 /* ---------- Egypt topographic map ---------- */
 // Cities on the map. Those with `stop: true` are the trip's stops: scrolling
-// zooms to each of them in this order and shows its card (edit `desc` there).
+// zooms to each of them in this order and shows its card.
 // The others are labels only.
 const CITIES = [
-  { name: "카이로",       lon: 31.24, lat: 30.04, stop: true, desc: "이 도시의 일정은 추후 공지됩니다." },
-  { name: "알렉산드리아", lon: 29.92, lat: 31.20, stop: true, desc: "이 도시의 일정은 추후 공지됩니다." },
+  { name: "카이로",       lon: 31.24, lat: 30.04, stop: true },
+  { name: "알렉산드리아", lon: 29.92, lat: 31.20, stop: true },
   { name: "시내산",      lon: 33.97, lat: 28.54 },
   { name: "룩소르",       lon: 32.64, lat: 25.69 },
   { name: "아스완",       lon: 32.90, lat: 24.09 },
@@ -134,7 +137,6 @@ function initMap() {
   const nameEl = banner.querySelector(".map__name-text");
   const indexEl = banner.querySelector(".map__index");
   const metaEl = banner.querySelector(".map__meta");
-  const descEl = banner.querySelector(".map__desc");
 
   const ZOOM = 2.6;          // how close the camera gets to a city
   const cam = { x: 0, y: 0, z: 1 };
@@ -520,9 +522,8 @@ function initMap() {
       nameEl.textContent = c.name;
       indexEl.textContent = String(i + 1).padStart(2, "0");
       metaEl.textContent = `방문지 ${String(i + 1).padStart(2, "0")} / ${String(STOPS.length).padStart(2, "0")} · 북위 ${c.lat.toFixed(2)}° 동경 ${c.lon.toFixed(2)}°`;
-      descEl.textContent = c.desc;
     };
-    const parts = banner.querySelectorAll(".map__name, .map__meta, .map__desc");
+    const parts = banner.querySelectorAll(".map__name, .map__meta");
     if (first) {
       fill();
       gsap.to(banner, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", overwrite: true });
@@ -705,11 +706,22 @@ function initAboutLines(map) {
     stroke(paths.coast, 0.16, 1.2);
     stroke(paths.nile, 0.16, 1.4);
     paths.branches.forEach((b) => stroke(b, 0.16, 1.2));
+    // fade: strongest behind the heading, gone before the poster (drawn in, so the
+    // drifting layer needs no CSS mask, which phones re-render on every frame)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.14, "#000");
+    g.addColorStop(0.38, "#000"); g.addColorStop(0.78, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "source-over";
     canvas.classList.add("is--drawn");
   }
 
   let t = 0;
   new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, lastW ? 200 : 0); }).observe(canvas);
+  // drift only while on screen
+  new IntersectionObserver(([e]) => canvas.classList.toggle("is--paused", !e.isIntersecting)).observe(canvas);
   draw();
 }
 
