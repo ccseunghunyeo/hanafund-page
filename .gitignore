@@ -1,0 +1,5 @@
+.DS_Store
+# original photos, kept locally; the site uses the resized copies in assets/web and assets/products
+assets/*.jpg
+assets/*.JPG
+assets/shopping list/

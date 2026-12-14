@@ -1,0 +1,1162 @@
+/* =========================================================
+   UCM Vision Trip: interactions
+   GSAP + ScrollTrigger + SplitText + Lenis
+   ========================================================= */
+gsap.registerPlugin(ScrollTrigger, SplitText);
+
+const isMobile = matchMedia("(width <= 767px)").matches;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Motion settings (tweak here) ---------- */
+const REVEAL = { duration: 1.2, stagger: 0.035, ease: "power3.out" };       // headings
+const TEXT   = { duration: 1.0, stagger: 0.08,  ease: "power3.out", offset: 25 }; // paragraphs
+const MEDIA  = { duration: 1.2, ease: "power3.out" };                         // images
+
+/* ---------- Smooth scroll ---------- */
+const lenis = new Lenis({
+  lerp: 0.07,
+  wheelMultiplier: 0.55,   // slower, heavier wheel feel, as on the reference
+  smoothWheel: true,
+  anchors: true,
+});
+lenis.on("scroll", ScrollTrigger.update);
+gsap.ticker.add((t) => lenis.raf(t * 1000));
+gsap.ticker.lagSmoothing(0);
+
+/* ---------- Char roll on buttons ---------- */
+document.querySelectorAll("[data-text-roll]").forEach((el) => {
+  const words = el.textContent.trim().split(" ");
+  el.setAttribute("aria-label", el.textContent.trim());
+  el.innerHTML = words
+    .map((w) => {
+      const chars = [...w].map((c, i) => `<span class="text-roll__char" style="--i:${i}" data-char="${c}">${c}</span>`).join("");
+      return `<span class="text-roll__word" aria-hidden="true">${chars}</span>`;
+    })
+    .join(" ");
+});
+
+/* ---------- Helpers ---------- */
+const splitLines = (el) =>
+  new SplitText(el, { type: "lines", mask: "lines", linesClass: "line", maskClass: "line-mask" }); // gsap adds the mask wrapper
+
+const onEnter = (el, fn, start = "top 88%") =>
+  ScrollTrigger.create({ trigger: el, start, once: true, onEnter: fn });
+
+/* ---------- Scroll reveals ---------- */
+function initReveals() {
+  // Headings: lines slide up from a mask
+  document.querySelectorAll("[data-reveal]").forEach((el) => {
+    const split = splitLines(el);
+    gsap.set(split.lines, { yPercent: 100 });
+    onEnter(el, () => gsap.to(split.lines, { yPercent: 0, ...REVEAL }));
+  });
+
+  // Paragraphs: each line starts further down, so lines fan in
+  document.querySelectorAll("[data-reveal-text]").forEach((el) => {
+    const split = splitLines(el);
+    split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset }));
+    onEnter(el, () => gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 }));
+  });
+
+  // Media: drops in rotated and scaled from the top edge
+  document.querySelectorAll("[data-reveal-media]").forEach((el) => {
+    gsap.set(el, { autoAlpha: 0 });
+    onEnter(el, () => {
+      gsap.from(el, { yPercent: 20, scale: 0.6, rotation: 9, transformOrigin: "top center", ...MEDIA });
+      gsap.to(el, { autoAlpha: 1, ...MEDIA });
+    });
+  });
+}
+
+/* ---------- Hero intro ---------- */
+function heroIntro() {
+  document.body.classList.add("is--ready"); // nav fades in
+}
+
+/* ---------- Egypt topographic map ---------- */
+// Cities on the map. Those with `stop: true` are the trip's stops: scrolling
+// zooms to each of them in this order and shows its card (edit `desc` there).
+// The others are labels only.
+const CITIES = [
+  { name: "카이로",       lon: 31.24, lat: 30.04, stop: true, desc: "이 도시의 일정은 추후 공지됩니다." },
+  { name: "알렉산드리아", lon: 29.92, lat: 31.20, stop: true, desc: "이 도시의 일정은 추후 공지됩니다." },
+  { name: "시내산",      lon: 33.97, lat: 28.54 },
+  { name: "룩소르",       lon: 32.64, lat: 25.69 },
+  { name: "아스완",       lon: 32.90, lat: 24.09 },
+];
+const STOPS = CITIES.filter((c) => c.stop);
+
+// Map colours
+const MAP_COLORS = {
+  line: "rgba(255,255,255,.16)",       // contour lines inside Egypt
+  lineIndex: "rgba(255,255,255,.38)",  // every 500 m
+  lineOut: "rgba(255,255,255,.06)",    // contour lines in neighbouring countries
+  lineOutIndex: "rgba(255,255,255,.13)",
+  border: "rgba(255,255,255,.35)",
+  shore: "rgba(102,230,255,.6)",        // coastlines, rivers, canal: one colour for all water lines
+  sea: "rgba(102,230,255,.09)",         // fill of seas and lakes
+};
+
+// Rough outline of Egypt (lon, lat): used for the border line and to brighten
+// the contours inside the country
+const EGYPT = [
+  [25.0, 31.62], [26.5, 31.5], [27.25, 31.38], [28.4, 31.05], [29.05, 30.85], [29.9, 31.25], [30.4, 31.47],
+  [31.0, 31.58], [31.8, 31.53], [32.3, 31.28], [33.1, 31.08], [33.8, 31.17], [34.22, 31.32],
+  [34.9, 29.5], [34.65, 28.9], [34.42, 28.15], [34.3, 27.82], [33.85, 28.1], [33.2, 28.9],
+  [32.57, 29.95], [32.33, 29.6], [32.65, 28.95], [33.25, 28.05], [33.82, 27.1], [34.28, 26.1],
+  [34.9, 25.05], [35.5, 24.1], [35.62, 23.15], [36.88, 22.0], [31.4, 22.0], [25.0, 22.0],
+  [25.0, 29.25], [24.7, 30.15], [24.95, 31.0],
+];
+// Water drawn on top of the terrain (lon, lat)
+const DELTA_BRANCHES = [
+  [[31.24, 30.06], [31.1, 30.3], [30.95, 30.55], [30.8, 30.85], [30.55, 31.2], [30.42, 31.42], [30.32, 31.6]],  // Rosetta
+  [[31.24, 30.06], [31.22, 30.45], [31.25, 30.8], [31.5, 31.1], [31.82, 31.5], [31.9, 31.68]],                   // Damietta
+];
+// Land borders only (the coastline comes from the terrain data)
+const BORDERS = [
+  [[25.0, 31.62], [24.95, 31.0], [24.7, 30.15], [25.0, 29.25], [25.0, 22.0], [36.88, 22.0]],  // Libya, Sudan
+  [[34.22, 31.32], [34.9, 29.5]],                                                          // Gaza, Israel
+];
+const SUEZ_CANAL = [[32.31, 31.45], [32.31, 31.2], [32.32, 30.85], [32.3, 30.6], [32.35, 30.4], [32.45, 30.3], [32.55, 30.0], [32.56, 29.9], [32.57, 29.75]];
+const SEAS = [
+  { name: "지중해", lon: 28.0, lat: 32.5 },
+  { name: "홍해", lon: 35.9, lat: 25.3 },
+  { name: "나일강", lon: 31.55, lat: 27.0 },
+  { name: "나세르 호", lon: 31.25, lat: 23.0 },
+];
+
+function initMap() {
+  const root = document.getElementById("egypt-map");
+  const canvas = root.querySelector(".map__canvas");
+  const ctx = canvas.getContext("2d");
+  const layer = root.querySelector(".map__markers");
+  const banner = document.querySelector(".map__banner");
+  const nameEl = banner.querySelector(".map__name-text");
+  const indexEl = banner.querySelector(".map__index");
+  const metaEl = banner.querySelector(".map__meta");
+  const descEl = banner.querySelector(".map__desc");
+
+  const ZOOM = 2.6;          // how close the camera gets to a city
+  const cam = { x: 0, y: 0, z: 1 };
+  let W = 0, H = 0, active = -2;
+
+  /* --- elevation grid --- */
+  const D = window.EGYPT_DEM;
+  const GW = D.w, GH = D.h;
+  const raw = new Int16Array(Uint8Array.from(atob(D.data), (c) => c.charCodeAt(0)).buffer);
+  const lonAt = (i) => D.lon0 + i * D.step;
+  const latAt = (j) => D.lat1 - j * D.step;
+  const inQattara = (lon, lat) => lon > 25.4 && lon < 29.9 && lat > 28.5 && lat < 30.7; // below sea level, but land
+  const inPoly = (x, y, pts) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+
+  const sea = new Float32Array(GW * GH);
+  const inEgypt = new Uint8Array(GW * GH);
+  // Egypt mask: draw the border polygon once onto a grid-sized canvas (much faster than
+  // testing every cell); pixel (i, j) is centred on grid point (i, j)
+  try {
+    const mc = document.createElement("canvas");
+    mc.width = GW; mc.height = GH;
+    const mx = mc.getContext("2d", { willReadFrequently: true });
+    mx.beginPath();
+    EGYPT.forEach(([lo, la], n) => {
+      const x = (lo - D.lon0) / D.step + 0.5, y = (D.lat1 - la) / D.step + 0.5;
+      n ? mx.lineTo(x, y) : mx.moveTo(x, y);
+    });
+    mx.closePath();
+    mx.fill();
+    const md = mx.getImageData(0, 0, GW, GH).data;
+    for (let k = 0; k < GW * GH; k++) inEgypt[k] = md[k * 4 + 3] > 127 ? 1 : 0;
+  } catch {
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) inEgypt[j * GW + i] = inPoly(lonAt(i), latAt(j), EGYPT) ? 1 : 0;
+  }
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+    const k = j * GW + i;
+    sea[k] = raw[k] <= 0 && !inQattara(lonAt(i), latAt(j)) ? 1 : 0;
+  }
+  // smoothed copy for contours (flat desert is noisy at this scale)
+  const blur = (src, passes) => {
+    let a = Float32Array.from(src), b = new Float32Array(a.length);
+    for (let p = 0; p < passes; p++) {
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        let s = 0, n = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ii = i + di, jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
+          s += a[jj * GW + ii]; n++;
+        }
+        b[j * GW + i] = s / n;
+      }
+      [a, b] = [b, a];
+    }
+    return a;
+  };
+  const land = Float32Array.from(raw, (e, k) => (sea[k] ? -60 : e)); // flatten sea floor
+  const smooth = blur(land, 2);
+  const seaSmooth = blur(sea, 2);
+
+  /* --- the Nile and Lake Nasser, traced along the lowest ground of the valley --- */
+  // rough course of the river (lon, lat); the trace looks for the valley floor near it
+  const NILE_GUIDE = [
+    [30.6, 20.0], [31.0, 21.0], [31.35, 22.0], [31.9, 22.6], [32.4, 23.2], [32.85, 23.8], [32.89, 24.09],
+    [32.95, 24.5], [32.88, 24.98], [32.56, 25.3], [32.64, 25.7], [32.72, 26.16], [32.25, 26.05],
+    [31.7, 26.56], [31.18, 27.18], [30.75, 28.1], [31.1, 29.07], [31.24, 30.06],
+  ];
+  const guideLon = (lat) => {
+    for (let i = 0; i < NILE_GUIDE.length - 1; i++) {
+      const [a0, b0] = NILE_GUIDE[i], [a1, b1] = NILE_GUIDE[i + 1];
+      if (lat >= Math.min(b0, b1) && lat <= Math.max(b0, b1)) return a0 + ((lat - b0) / (b1 - b0 || 1)) * (a1 - a0);
+    }
+    return null;
+  };
+  function traceNile() {
+    const pts = [];
+    for (let j = GH - 1; j >= 0; j--) {
+      const lat = latAt(j);
+      if (lat > 30.06) break;                           // Cairo: the delta branches take over
+      const g = guideLon(lat);
+      if (g === null) continue;
+      const ci = Math.round((g - D.lon0) / D.step);
+      let best = ci, bestE = Infinity;
+      for (let di = -3; di <= 3; di++) {
+        const i = ci + di;
+        if (i < 0 || i >= GW) continue;
+        const e = raw[j * GW + i] + Math.abs(di) * 8;   // stay near the guide unless the valley is clearly elsewhere
+        if (e < bestE) { bestE = e; best = i; }
+      }
+      pts.push([lonAt(best), lat]);
+    }
+    // wide moving average, then keep every 4th point: the curve is rebuilt smooth later
+    const avg = pts.map((p, i) => {
+      let s = 0, n = 0;
+      for (let d = -6; d <= 6; d++) { const q = pts[i + d]; if (q) { s += q[0]; n++; } }
+      return [s / n, p[1]];
+    });
+    const out = avg.filter((_, i) => i % 4 === 0);
+    out.push(avg[avg.length - 1]);                       // always end exactly at Cairo
+    return out;
+  }
+  const nile = traceNile();                              // south (Sudan) -> north (Cairo)
+  const LAKE = { south: 21.0, north: 23.97 };            // Lake Nasser / Nubia, up to the High Dam
+
+  /* --- smoothing helpers --- */
+  // Chaikin corner cutting: turns a jagged polyline into a soft curve
+  function chaikin(pts, closed, rounds = 2) {
+    for (let r = 0; r < rounds; r++) {
+      const out = [];
+      const n = pts.length;
+      for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n];
+        out.push([x0 * 0.75 + x1 * 0.25, y0 * 0.75 + y1 * 0.25], [x0 * 0.25 + x1 * 0.75, y0 * 0.25 + y1 * 0.75]);
+      }
+      pts = closed ? out : [pts[0], ...out, pts[n - 1]];
+    }
+    return pts;
+  }
+  // marching squares at one level, with segments joined into closed rings (grid units)
+  function rings(field, level) {
+    // pad with "below level" so every region closes on itself
+    const PW = GW + 2, PH = GH + 2, f = new Float32Array(PW * PH).fill(level - 1);
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) f[(j + 1) * PW + i + 1] = field[j * GW + i];
+    const segs = [];
+    for (let j = 0; j < PH - 1; j++) for (let i = 0; i < PW - 1; i++) {
+      const k = j * PW + i;
+      const a = f[k], b = f[k + 1], c = f[k + PW + 1], d = f[k + PW];
+      const idx = (a > level) | ((b > level) << 1) | ((c > level) << 2) | ((d > level) << 3);
+      if (idx === 0 || idx === 15) continue;
+      const t = (p, q) => (level - p) / (q - p);
+      const gx = i - 1, gy = j - 1;
+      const top = [gx + t(a, b), gy], right = [gx + 1, gy + t(b, c)];
+      const bottom = [gx + t(d, c), gy + 1], left = [gx, gy + t(a, d)];
+      const table = {
+        1: [[left, top]], 2: [[top, right]], 3: [[left, right]], 4: [[right, bottom]],
+        5: [[left, top], [right, bottom]], 6: [[top, bottom]], 7: [[left, bottom]], 8: [[bottom, left]],
+        9: [[bottom, top]], 10: [[top, right], [bottom, left]], 11: [[bottom, right]], 12: [[right, left]],
+        13: [[right, top]], 14: [[top, left]],
+      }[idx];
+      segs.push(...table);
+    }
+    const key = ([x, y]) => x.toFixed(4) + "," + y.toFixed(4);
+    const byStart = new Map();
+    segs.forEach((sg, n) => { const kk = key(sg[0]); (byStart.get(kk) || byStart.set(kk, []).get(kk)).push(n); });
+    const used = new Uint8Array(segs.length), out = [];
+    for (let n = 0; n < segs.length; n++) {
+      if (used[n]) continue;
+      const ring = [segs[n][0]];
+      let cur = n;
+      while (cur !== undefined && !used[cur]) {
+        used[cur] = 1;
+        const end = segs[cur][1];
+        ring.push(end);
+        cur = (byStart.get(key(end)) || []).find((m) => !used[m]);
+      }
+      if (ring.length > 3) out.push(ring);
+    }
+    return out;
+  }
+  const ringArea = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const [x0, y0] = r[i], [x1, y1] = r[(i + 1) % r.length]; a += x0 * y1 - x1 * y0; } return Math.abs(a / 2); };
+  // water outlines, in grid units: drop specks smaller than ~6 cells (noise in the low delta)
+  const waterRings = rings(seaSmooth, 0.5).filter((r) => ringArea(r) > 6).map((r) => chaikin(r, true, 2));
+
+  /* --- projection: lon/lat -> overview pixels --- */
+  let proj, gridToPx;
+  function makeProjection() {
+    // frame Egypt in the overview; the terrain data reaches further, filling the edges
+    const VIEW = { lon0: 23.6, lon1: 37.6, lat0: 21.3, lat1: 33.0 };
+    const k = Math.cos((27 * Math.PI) / 180);
+    const spanX = (VIEW.lon1 - VIEW.lon0) * k, spanY = VIEW.lat1 - VIEW.lat0;
+    const scale = Math.min(W / spanX, H / spanY) * (isMobile ? 1.15 : 1.0);
+    const vx = (W - spanX * scale) / 2, vy = (H - spanY * scale) / 2;
+    proj = (lon, lat) => [vx + (lon - VIEW.lon0) * k * scale, vy + (VIEW.lat1 - lat) * scale];
+    const [ox, oy] = proj(D.lon0, D.lat1);
+    gridToPx = { ox, oy, cw: D.step * k * scale, ch: D.step * scale };
+  }
+
+  /* --- marching squares -> Path2D per style --- */
+  let paths = null;
+  function buildPaths() {
+    const { ox, oy, cw, ch } = gridToPx;
+    const P = { line: new Path2D(), lineIndex: new Path2D(), lineOut: new Path2D(), lineOutIndex: new Path2D(), coast: new Path2D() };
+    const X = (i) => ox + i * cw, Y = (j) => oy + j * ch;
+
+    const contour = (field, level, pick) => {
+      for (let j = 0; j < GH - 1; j++) for (let i = 0; i < GW - 1; i++) {
+        const k = j * GW + i;
+        const a = field[k], b = field[k + 1], c = field[k + GW + 1], d = field[k + GW];
+        const idx = (a > level) | ((b > level) << 1) | ((c > level) << 2) | ((d > level) << 3);
+        if (idx === 0 || idx === 15) continue;
+        const t = (p, q) => (level - p) / (q - p);
+        const top = [X(i + t(a, b)), Y(j)], right = [X(i + 1), Y(j + t(b, c))];
+        const bottom = [X(i + t(d, c)), Y(j + 1)], left = [X(i), Y(j + t(a, d))];
+        const segs = {
+          1: [[left, top]], 2: [[top, right]], 3: [[left, right]], 4: [[right, bottom]],
+          5: [[left, top], [right, bottom]], 6: [[top, bottom]], 7: [[left, bottom]], 8: [[bottom, left]],
+          9: [[bottom, top]], 10: [[top, right], [bottom, left]], 11: [[bottom, right]], 12: [[right, left]],
+          13: [[right, top]], 14: [[top, left]],
+        }[idx];
+        const path = pick(k);
+        for (const [p, q] of segs) { path.moveTo(p[0], p[1]); path.lineTo(q[0], q[1]); }
+      }
+    };
+
+    // every 100 m, every 500 m brighter; two dashed lines inside the Qattara Depression
+    for (const lv of [-100, -50]) contour(smooth, lv, (k) => (inEgypt[k] ? P.line : P.lineOut));
+    for (let lv = 100; lv <= 2600; lv += 100) {
+      const idx = lv % 500 === 0;
+      contour(smooth, lv, (k) => (inEgypt[k] ? (idx ? P.lineIndex : P.line) : (idx ? P.lineOutIndex : P.lineOut)));
+    }
+    // seas and lakes: one filled shape (holes = islands), same outline stroked
+    for (const r of waterRings) {
+      r.forEach(([gx, gy], n) => (n ? P.coast.lineTo(X(gx), Y(gy)) : P.coast.moveTo(X(gx), Y(gy))));
+      P.coast.closePath();
+    }
+
+    const toPx = (pts) => pts.map(([lo, la]) => proj(lo, la));
+    const line = (pts, smoothRounds = 0) => {
+      const q = smoothRounds ? chaikin(toPx(pts), false, smoothRounds) : toPx(pts);
+      const p = new Path2D();
+      q.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+      return p;
+    };
+    // the river: one smooth curve; the part inside Lake Nasser is covered by the lake shape
+    const riverPx = chaikin(toPx(nile), false, 4);
+    const latOf = (y) => D.lat1 - ((y - oy) / ch) * D.step; // pixel y back to latitude
+    P.nile = new Path2D();
+    let pen = false;
+    for (const [x, y] of riverPx) {
+      const la = latOf(y), inLake = la > LAKE.south + 0.05 && la < LAKE.north - 0.05;
+      if (inLake) { pen = false; continue; }
+      pen ? P.nile.lineTo(x, y) : P.nile.moveTo(x, y);
+      pen = true;
+    }
+
+    // Lake Nasser: a filled shape around the river, widest in the middle, tapering at both ends
+    const lakeLine = riverPx.filter(([, y]) => { const la = latOf(y); return la >= LAKE.south && la <= LAKE.north; });
+    const maxHalf = 0.11 * ch / D.step;                   // ~0.11° half-width at the widest
+    const left = [], right = [];
+    lakeLine.forEach(([x, y], i) => {
+      const a = lakeLine[Math.max(0, i - 1)], b = lakeLine[Math.min(lakeLine.length - 1, i + 1)];
+      let nx = -(b[1] - a[1]), ny = b[0] - a[0];
+      const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
+      const t = i / (lakeLine.length - 1);
+      const hw = maxHalf * Math.sin(Math.PI * t) ** 0.7 + 0.4;
+      left.push([x + nx * hw, y + ny * hw]);
+      right.push([x - nx * hw, y - ny * hw]);
+    });
+    const lakeRing = chaikin([...left, ...right.reverse()], true, 2);
+    P.lake = new Path2D();
+    lakeRing.forEach(([x, y], i) => (i ? P.lake.lineTo(x, y) : P.lake.moveTo(x, y)));
+    P.lake.closePath();
+
+    // delta branches start exactly where the river ends
+    const cairo = nile[nile.length - 1];
+    P.branches = DELTA_BRANCHES.map((b) => line([cairo, ...b.slice(1)], 3));
+    P.canal = line(SUEZ_CANAL, 2);
+
+    // everything except the seas: rivers are clipped to this so they stop at the shore
+    P.land = new Path2D();
+    P.land.rect(ox - 50, oy - 50, GW * cw + 100, GH * ch + 100);
+    P.land.addPath(P.coast);
+    P.borders = BORDERS.map(line);
+    paths = P;
+  }
+
+  function render() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const tx = W / 2 - cam.x * cam.z, ty = H / 2 - cam.y * cam.z, z = cam.z;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * tx, dpr * ty);
+
+    ctx.fillStyle = MAP_COLORS.sea;
+    ctx.fill(paths.coast, "evenodd");
+
+    const px = 1 / z;  // one screen pixel, in map units
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const stroke = (p, color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w * px; ctx.stroke(p); };
+    stroke(paths.lineOut, MAP_COLORS.lineOut, 1);
+    stroke(paths.lineOutIndex, MAP_COLORS.lineOutIndex, 1);
+    stroke(paths.line, MAP_COLORS.line, 1);
+    stroke(paths.lineIndex, MAP_COLORS.lineIndex, 1.2);
+    stroke(paths.coast, MAP_COLORS.shore, 1.2);
+
+    ctx.setLineDash([4 * px, 4 * px]);
+    paths.borders.forEach((b) => stroke(b, MAP_COLORS.border, 1));
+    ctx.setLineDash([]);
+
+    // Lake Nasser: same fill and outline as the seas
+    ctx.fillStyle = MAP_COLORS.sea;
+    ctx.fill(paths.lake);
+    stroke(paths.lake, MAP_COLORS.shore, 1.2);
+
+    // river, delta and canal in the shoreline colour, cut off cleanly at the coast
+    ctx.save();
+    ctx.clip(paths.land, "evenodd");
+    stroke(paths.nile, MAP_COLORS.shore, 1.6);
+    paths.branches.forEach((b) => stroke(b, MAP_COLORS.shore, 1.4));
+    stroke(paths.canal, MAP_COLORS.shore, 1.2);
+    ctx.restore();
+  }
+
+  /* --- markers & labels (HTML on top of the canvas) --- */
+  const markers = CITIES.map((c) => {
+    const b = document.createElement(c.stop ? "button" : "span");
+    b.className = c.stop ? "marker" : "marker marker--plain";
+    b.innerHTML = `<span class="marker__dot"></span><span class="marker__label"></span>`;
+    b.querySelector(".marker__label").textContent = c.name;
+    if (c.stop) {
+      b.type = "button";
+      b.setAttribute("aria-label", c.name);
+      b.addEventListener("click", () => focus(STOPS.indexOf(c), true));
+    }
+    layer.appendChild(b);
+    return b;
+  });
+  const seaEls = SEAS.map((s) => {
+    const d = document.createElement("span");
+    d.className = "sea-label";
+    d.textContent = s.name;
+    layer.appendChild(d);
+    return d;
+  });
+
+  function setup() {
+    const r = root.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    if (paths && Math.round(r.width) === Math.round(W) && Math.round(r.height) === Math.round(H)) return; // nothing changed
+    W = r.width; H = r.height;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    makeProjection();
+    buildPaths();
+    if (active < 0) { cam.x = W / 2; cam.y = H / 2; cam.z = 1; }
+    else { [cam.x, cam.y] = target(active); cam.z = ZOOM; }
+    apply();
+  }
+
+  // where the camera should look for a city; leave room for the info card
+  function target(i) {
+    const [x, y] = proj(STOPS[i].lon, STOPS[i].lat);
+    return isMobile ? [x, y + (H * 0.12) / ZOOM] : [x + (W * 0.12) / ZOOM, y];
+  }
+
+  function apply() {
+    if (!paths) return;
+    render();
+    const tx = W / 2 - cam.x * cam.z, ty = H / 2 - cam.y * cam.z;
+    const place = (el, lon, lat) => {
+      const [x, y] = proj(lon, lat);
+      el.style.left = tx + x * cam.z + "px";
+      el.style.top = ty + y * cam.z + "px";
+    };
+    CITIES.forEach((c, i) => place(markers[i], c.lon, c.lat));
+    SEAS.forEach((s, i) => place(seaEls[i], s.lon, s.lat));
+  }
+
+  function focus(i, fromClick = false) {
+    if (i === active) return;
+    const first = active < 0;
+    active = i;
+    markers.forEach((m, k) => m.classList.toggle("is--active", i >= 0 && CITIES[k] === STOPS[i]));
+
+    let to;
+    if (i < 0) to = { x: W / 2, y: H / 2, z: 1 };
+    else { const [x, y] = target(i); to = { x, y, z: ZOOM }; }
+    gsap.to(cam, { ...to, duration: fromClick ? 1.2 : 1.4, ease: "power3.inOut", overwrite: true, onUpdate: apply });
+
+    if (i < 0) {
+      gsap.to(banner, { opacity: 0, y: 16, duration: 0.4, ease: "power2.out", overwrite: true });
+      return;
+    }
+    const c = STOPS[i];
+    const fill = () => {
+      nameEl.textContent = c.name;
+      indexEl.textContent = String(i + 1).padStart(2, "0");
+      metaEl.textContent = `방문지 ${String(i + 1).padStart(2, "0")} / ${String(STOPS.length).padStart(2, "0")} · 북위 ${c.lat.toFixed(2)}° 동경 ${c.lon.toFixed(2)}°`;
+      descEl.textContent = c.desc;
+    };
+    const parts = banner.querySelectorAll(".map__name, .map__meta, .map__desc");
+    if (first) {
+      fill();
+      gsap.to(banner, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", overwrite: true });
+      gsap.fromTo(parts, { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.7, ease: "power3.out", stagger: 0.05 });
+    } else {
+      gsap.to(banner, { opacity: 1, y: 0, duration: 0.3, overwrite: true });
+      gsap.to(parts, {
+        yPercent: -60, opacity: 0, duration: 0.25, ease: "power2.in", stagger: 0.03, overwrite: true,
+        onComplete: () => {
+          fill();
+          gsap.fromTo(parts, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.6, ease: "power3.out", stagger: 0.05 });
+        },
+      });
+    }
+  }
+
+  // rebuilding the contours is heavy: wait until resizing has settled
+  let resizeTimer = 0;
+  const ro = new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(setup, paths ? 150 : 0); });
+  ro.observe(root);
+  setup();
+  return { focus };
+}
+
+/* ---------- Prayer requests: accordion, one open at a time ---------- */
+function initPrayer() {
+  const items = [...document.querySelectorAll(".prayer__item")];
+  if (!items.length) return;
+  let refreshTimer = 0;
+  const set = (item, open) => {
+    item.classList.toggle("is--open", open);
+    item.querySelector(".prayer__q").setAttribute("aria-expanded", String(open));
+    item.querySelector(".prayer__panel").setAttribute("aria-hidden", String(!open));
+  };
+  items.forEach((item) => {
+    set(item, item.classList.contains("is--open"));
+    item.querySelector(".prayer__q").addEventListener("click", () => {
+      const open = !item.classList.contains("is--open");
+      items.forEach((other) => set(other, other === item ? open : false));
+    });
+    // the page below moves when a panel opens or closes: re-measure once it settles
+    item.querySelector(".prayer__panel").addEventListener("transitionend", (e) => {
+      if (e.propertyName !== "grid-template-rows") return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 50);
+    });
+  });
+}
+
+/* ---------- Hero ↔ dark section transition ---------- */
+function heroScroll() {
+  const hero = document.querySelector(".hero");
+  const clients = document.querySelector(".clients");
+
+  const overlay = document.createElement("div");
+  overlay.className = "hero__overlay";
+  hero.appendChild(overlay);
+
+  const st = { trigger: clients, start: "top bottom", end: "top top", scrub: 1 };
+  // hero content sinks while the black section slides over it, and dims
+  gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
+  // parallax in whole pixels only, so the dither dots stay even while scrolling
+  gsap.to(".hero__bg", {
+    y: () => innerHeight * 0.3, ease: "none", scrollTrigger: { ...st },
+    modifiers: { y: (v) => Math.round(parseFloat(v)) + "px" },
+  });
+  gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { ...st } });
+
+  // ----- Dark section: title, then a scroll-driven trip across the map -----
+  // Scroll lengths, in viewport heights:
+  //   0 – 1     title rises in while the section slides over the hero
+  //   1 – 1.7   title leaves, map brightens
+  //   1.7 – …   one STEP per city, then a short hold
+  const STEP = 0.7, INTRO = 1.7, HOLD = 0.4;
+  const map = initMap();
+  const wrap = document.querySelector(".clients__content-wrap");
+  const total = INTRO + STOPS.length * STEP + HOLD;
+  // section height = wrap height (wrap overlaps the sticky title by 100vh)
+  wrap.style.height = `calc(var(--vh) * ${total * 100})`;
+
+  const title = document.querySelector(".clients__title");
+  const split = splitLines(title);
+  gsap.set(split.lines, { yPercent: 100 });
+  gsap.set("#egypt-map", { opacity: 0.35 });
+
+  gsap.timeline({
+    defaults: { ease: "none" },
+    scrollTrigger: {
+      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: 1,
+      onUpdate: (self) => {
+        const vh = self.progress * total;            // scrolled, in viewport heights
+        const s = vh - INTRO;
+        const idx = s < 0 ? -1 : Math.min(STOPS.length - 1, Math.floor(s / STEP));
+        map.focus(idx);
+      },
+    },
+  })
+    .to(split.lines, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
+    .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1)
+    .to("#egypt-map", { opacity: 1, duration: 0.6 }, 1.1)
+    .to(".map__hint", { opacity: 0, duration: 0.3 }, INTRO + 0.2)
+    .to({}, { duration: 0.01 }, total - 0.01);
+}
+
+/* ---------- Mouse tilt ---------- */
+function initTilt() {
+  if (!matchMedia("(hover: hover)").matches) return;
+  document.querySelectorAll("[data-tilt]").forEach((el) => {
+    gsap.set(el, { transformPerspective: 900 });
+    const rx = gsap.quickTo(el, "rotationX", { duration: 0.8, ease: "power3.out" });
+    const ry = gsap.quickTo(el, "rotationY", { duration: 0.8, ease: "power3.out" });
+    const target = el.closest(".hero") || el;
+    target.addEventListener("pointermove", (e) => {
+      const r = target.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      rx(-y * 18);
+      ry(x * 22);
+    });
+    target.addEventListener("pointerleave", () => { rx(0); ry(0); });
+  });
+}
+
+/* ---------- Draggable infinite marquee ---------- */
+function initMarquees() {
+  document.querySelectorAll(".cases__marquee").forEach((root) => {
+    const tracks = root.querySelector(".cases__tracks");
+    const track = tracks.querySelector(".cases__track");
+    // duplicate the track twice so it can loop seamlessly
+    for (let i = 0; i < 2; i++) {
+      const c = track.cloneNode(true);
+      c.setAttribute("aria-hidden", "true");
+      tracks.appendChild(c);
+    }
+
+    const reverse = root.classList.contains("is--reverse");
+    const SPEED = 40; // px per second
+    let w = track.offsetWidth;
+    let cur = reverse ? -w : 0, target = cur;
+    let hovering = false, dragging = false, moved = false;
+    let sx = 0, sy = 0, startTarget = 0, last = null;
+    new ResizeObserver(() => (w = track.offsetWidth)).observe(track);
+
+    const tick = (time) => {
+      const dt = Math.min(last === null ? 0 : time - last, 64);
+      last = time;
+      if (!hovering && !dragging) target += (SPEED / 1000) * (reverse ? 1 : -1) * dt;
+      cur += (target - cur) * (1 - Math.pow(0.01, dt / 1000));
+      if (reverse ? cur < -w : cur <= -w) { cur += w; target += w; if (dragging) startTarget += w; }
+      if (reverse ? cur >= 0 : cur > 0) { cur -= w; target -= w; if (dragging) startTarget -= w; }
+      tracks.style.transform = `translate3d(${cur}px,0,0)`;
+      raf = requestAnimationFrame(tick);
+    };
+    let raf = null;
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { last = null; raf = requestAnimationFrame(tick); }
+      else cancelAnimationFrame(raf);
+    }).observe(root);
+
+    tracks.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") hovering = true; });
+    tracks.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !dragging) hovering = false; });
+
+    const move = (e) => {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (e.pointerType !== "mouse" && !moved && Math.abs(dy) > 5 && Math.abs(dy) > Math.abs(dx)) { target = startTarget; up(e); return; }
+      if (Math.abs(dx) > 5) moved = true;
+      target = startTarget + dx;
+    };
+    const up = (e) => {
+      dragging = false;
+      const r = tracks.getBoundingClientRect();
+      if (!(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) hovering = false;
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+    };
+    tracks.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") e.preventDefault();
+      dragging = true; moved = false;
+      sx = e.clientX; sy = e.clientY; startTarget = target;
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", up);
+      addEventListener("pointercancel", up);
+    });
+    tracks.addEventListener("click", (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  });
+}
+
+/* ---------- Fundraising shop ---------- */
+// Filter tabs, in order (after "전체 상품"). A tab stays even with no products yet.
+const SHOP_CATEGORIES = ["영양제", "음식"];
+
+// Details of the individual products inside the sets, by name. A set lists its
+// products in "parts"; each one with details here gets a collapsible section in the card.
+const PRODUCT_INFO = {
+  "메타 밸런스": [
+    ["구분", "건강기능식품"],
+    ["주원료", "비타민(A•B1•B2•B6•B12•C•D•E), 나이아신, 판토텐산, 비오틴, 엽산, 아연, 망간, 셀레늄, 크롬"],
+    ["부원료", "낫토분말, 밀배아추출물, 마그네슘, L-히스티딘, L-트립토판 등"],
+    ["섭취방법", "1일 1회, 1회 2정을 물과 함께 섭취"],
+    ["규격", "700 mg × 60정 × 2개입 (84 g)"],
+  ],
+  "헤비톡클로로필": [
+    ["구분", "기타가공품"],
+    ["주원료", "MCT올리고펙틴분말, 찹쌀현미, 밀싹, 보리새싹, 퉁퉁마디(함초), 클로렐라, 스피루리나, 뽕잎, 브로콜리, 감초 등"],
+    ["섭취방법", "1일 1회, 1회 1포 충분한 물과 함께 섭취"],
+    ["규격", "3 g × 30포 (90 g)"],
+  ],
+  "에이지이 365V3": [
+    ["구분", "건강기능식품"],
+    ["주원료", "비타민B1"],
+    ["부원료", "이노시톨, 대두배아추출물, 트립토판, 히스티딘 등"],
+    ["섭취방법", "1일 2회, 1회 2정을 물과 함께 섭취"],
+    ["규격", "800 mg × 120정 × 2개입 (192 g)"],
+  ],
+};
+
+// Fundraising products, in display order.
+//   category  groups products under a filter tab (tabs are made from these automatically)
+//   images    one photo, or several for a set (shown side by side)
+//   price     one line, or a list of lines for several options
+//   badge     optional stamp on the photo, e.g. "특가"
+//   details   optional spec list shown in the card: [["label", "text"], ...]
+//   parts     for a set: the products in it, matching names in PRODUCT_INFO
+//   fit       "cover" for a regular photo that should fill its frame (default: packaging shown whole on white)
+const PRODUCTS = [
+  {
+    name: "아이에스업 소식",
+    category: "영양제",
+    desc: "낱개 또는 2개 세트로 구매할 수 있어요.",
+    details: [
+      ["구분", "기타가공품"],
+      ["주원료", "대두단백, 대두레시틴, 난소화성말토덱스트린, 도담 쌀분말, 혼합과일농축분말, 야채혼합농축분말, 젖산철, 비타민(A•C•E), 해조칼슘 등"],
+      ["섭취방법", "1일 1~3회, 1회 1포씩 물, 두유 또는 우유(200~250ml)에 혼합하여 섭취"],
+      ["규격", "40 g × 15포 (600 g)"],
+    ],
+    price: ["낱개 20,000원", "2개 세트 30,000원"],
+    images: ["assets/products/isup-sosik.png"],
+  },
+  {
+    name: "양파 장아찌",
+    category: "음식",
+    desc: "손맛",
+    price: "6,000원",
+    images: ["assets/products/onion-jangajji.jpg"],
+    fit: "cover",
+  },
+  {
+    name: "2종 세트",
+    parts: ["헤비톡클로로필", "메타 밸런스"],
+    badge: "특가",
+    category: "영양제",
+    desc: "헤비톡클로로필 + 메타 밸런스",
+    price: "30,000원",
+    images: ["assets/products/heavytox-chlorophyll.png", "assets/products/meta-balance.png"],
+  },
+  {
+    name: "3종 세트",
+    parts: ["메타 밸런스", "헤비톡클로로필", "에이지이 365V3"],
+    badge: "특가",
+    category: "영양제",
+    desc: "메타 밸런스 + 헤비톡클로로필 + 에이지이 365V3",
+    price: "50,000원",
+    images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"],
+  },
+];
+
+function initShop() {
+  const tabsEl = document.getElementById("shop-tabs");
+  const track = document.getElementById("shop-track");
+  if (!tabsEl || !track) return;
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  const card = (p) => {
+    const c = el("article", "pcard");
+    const media = el("div", "pcard__media");
+    const imgs = (p.images || []).filter(Boolean);
+    if (imgs.length) {
+      media.classList.add(p.fit === "cover" ? "pcard__media--cover" : "pcard__media--product");
+      const row = el("div", "pcard__shots");
+      imgs.forEach((src) => {
+        const img = el("img");
+        img.src = src; img.alt = ""; img.loading = "lazy";
+        row.appendChild(img);
+      });
+      media.setAttribute("role", "img");
+      media.setAttribute("aria-label", p.name + " 사진");
+      media.appendChild(row);
+    } else media.appendChild(el("span", "pcard__empty text-s", "사진 준비 중"));
+    if (p.badge) media.appendChild(el("span", "pcard__badge", p.badge));
+    const cap = el("div", "pcard__caption");
+    cap.append(el("h3", "pcard__name", p.name));
+    if (p.desc) cap.append(el("p", "pcard__desc", p.desc));
+    const specList = (rows) => {
+      const dl = el("dl", "pcard__details");
+      rows.forEach(([k, v]) => {
+        const row = el("div");
+        row.append(el("dt", null, k), el("dd", null, v));
+        dl.append(row);
+      });
+      return dl;
+    };
+    // details panel: slides up over the photo on hover (or with the button on touch screens)
+    const sections = [];
+    if (p.details && p.details.length) sections.push([null, p.details]);
+    (p.parts || []).filter((n) => PRODUCT_INFO[n]).forEach((n) => sections.push([n, PRODUCT_INFO[n]]));
+    if (sections.length) {
+      const info = el("div", "pcard__info");
+      info.id = "info-" + Math.random().toString(36).slice(2, 8);
+      info.setAttribute("data-lenis-prevent", "");   // let it scroll on its own if it's long
+      sections.forEach(([title, rows]) => {
+        if (title) info.append(el("p", "pcard__info-title", title));
+        info.append(specList(rows));
+      });
+      media.append(info);
+      const btn = el("button", "pcard__more", "상세 정보");
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-controls", info.id);
+      btn.addEventListener("click", () => {
+        const open = !c.classList.contains("is--info");
+        c.classList.toggle("is--info", open);
+        btn.setAttribute("aria-expanded", String(open));
+      });
+      cap.append(btn);
+    }
+    const prices = el("div", "pcard__price");
+    // bold only the amount (e.g. "20,000원"), keep labels like "낱개" regular
+    [].concat(p.price || "가격 미정").forEach((line) => {
+      const row = el("p");
+      line.split(/(\d[\d,]*\s*원)/).forEach((part, i) => {
+        if (part) row.append(i % 2 ? el("strong", "pcard__amount", part) : part);
+      });
+      prices.append(row);
+    });
+    cap.append(prices);
+    c.append(media, cap);
+    return c;
+  };
+
+  const cats = ["전체 상품", ...new Set([...SHOP_CATEGORIES, ...PRODUCTS.map((p) => p.category).filter(Boolean)])];
+  const tabs = cats.map((name, i) => {
+    const t = el("button", "shop__tab", name);
+    t.type = "button";
+    t.setAttribute("role", "tab");
+    t.setAttribute("aria-controls", "shop-track");
+    t.addEventListener("click", () => select(i));
+    t.addEventListener("keydown", (e) => {
+      const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (n !== undefined) { e.preventDefault(); select(n); tabs[n].focus(); }
+    });
+    tabsEl.appendChild(t);
+    return t;
+  });
+
+  function select(i) {
+    tabs.forEach((t, j) => {
+      t.classList.toggle("is--active", i === j);
+      t.setAttribute("aria-selected", String(i === j));
+      t.tabIndex = i === j ? 0 : -1;
+    });
+    const list = i === 0 ? PRODUCTS : PRODUCTS.filter((p) => p.category === cats[i]);
+    track.replaceChildren(...(list.length ? list.map(card) : [el("p", "shop__empty", "상품 준비 중입니다.")]));
+    track.classList.remove("is--entering"); void track.offsetWidth; track.classList.add("is--entering");
+    if (window.ScrollTrigger) ScrollTrigger.refresh();
+  }
+
+  select(0);
+}
+
+/* ---------- Schedule grid ---------- */
+// Placeholder days: replace titles with the real itinerary.
+const SCHEDULE = Array.from({ length: 15 }, (_, i) => ({
+  day: i + 1,
+  date: `2027년 2월 ${i + 1}일`,
+  title: i === 0 ? "출발" : i === 14 ? "귀국" : "세부 일정 추후 공지",
+}));
+
+function initSchedule() {
+  const list = document.getElementById("schedule-list");
+  list.innerHTML = SCHEDULE.map((d) => `
+    <li data-week="${d.day <= 7 ? 1 : 2}">
+      <div class="scard">
+        <h3 class="h-s">${d.day}일차</h3>
+        <p class="text-s scard__date">${d.date}</p>
+        <p class="text-p">${d.title}</p>
+      </div>
+    </li>`).join("");
+
+  const items = [...list.children];
+  const count = document.querySelector("[data-count]");
+  gsap.set(items, { autoAlpha: 0, y: 20 });
+  onEnter(list, () => gsap.to(items, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.03 }), "top 85%");
+
+  document.querySelectorAll(".schedule__type").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".schedule__type").forEach((b) => b.classList.toggle("is--active", b === btn));
+      const f = btn.dataset.filter;
+      const show = items.filter((li) => f === "all" || li.dataset.week === f);
+      gsap.to(list, {
+        autoAlpha: 0, duration: 0.25, onComplete: () => {
+          items.forEach((li) => li.classList.toggle("is--hidden", !show.includes(li)));
+          gsap.fromTo(show, { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out", stagger: 0.03 });
+          gsap.set(list, { autoAlpha: 1 });
+          ScrollTrigger.refresh();
+        },
+      });
+      const n = { v: +count.textContent };
+      gsap.to(n, { v: show.length, duration: 0.6, ease: "power2.out", onUpdate: () => (count.textContent = Math.round(n.v)) });
+    });
+  });
+}
+
+/* ---------- Mobile menu ---------- */
+function initMenu() {
+  const btn = document.querySelector(".menu-toggle");
+  const menu = document.getElementById("mobile-menu");
+  const set = (open) => {
+    btn.setAttribute("aria-expanded", open);
+    menu.classList.toggle("is--open", open);
+    open ? lenis.stop() : lenis.start();
+  };
+  btn.addEventListener("click", () => set(btn.getAttribute("aria-expanded") !== "true"));
+  menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => set(false)));
+}
+
+/* ---------- Dither filter (hero + footer) ---------- */
+// Ordered (Bayer 8×8) dither drawn on a canvas. Settings per section:
+//   dot       CSS pixels per dither dot (bigger = chunkier)
+//   palette   null keeps the photo's own colours (each channel dithered to `levels` steps),
+//             or a list of colours dark → light, e.g. ["#000000", "#123a43", "#3aa3b8", "#9ff0ff"]
+//   focusY    which part of the photo stays in view when it is cropped (0 top, 1 bottom)
+const DITHER_HERO = {
+  src: "assets/web/hero.jpg",
+  dot: 1, palette: null, levels: 5, contrast: 1.0,
+  fit: "width",             // whole poster width always visible, anchored to the bottom
+  fill: "#69aed5",          // fallback sky colour; normally read from the poster's top edge
+  minHeight: 0.8,           // on wide screens the poster covers at least the visible hero (canvas is 125% tall)
+};
+const DITHER_FOOTER = {
+  src: "assets/web/pyramid.jpg",
+  dot: 1, palette: null, levels: 5, contrast: 1.05,
+  focusY: 0.62,
+};
+
+const BAYER = [
+  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
+  12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+  3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+  15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+];
+
+// Returns { view, render, ready }. `view` (dot, zoom, panX, panY) can be animated;
+// call render() after changing it.
+function createDither(container, canvas, opts) {
+  const img = new Image();
+  img.src = opts.src;
+  const view = { dot: opts.dot, zoom: 1, panX: 0, panY: 0 };
+  let fill = opts.fill;
+  const pal = opts.palette && opts.palette.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const levels = pal ? pal.length - 1 : opts.levels - 1;
+  const lut = new Uint8Array(256 * 64);          // precomputed: channel value × threshold -> output
+  for (let v = 0; v < 256; v++) for (let t = 0; t < 64; t++) {
+    let x = v / 255;
+    x = Math.min(1, Math.max(0, (x - 0.5) * opts.contrast + 0.5));
+    const scaled = x * levels, base = Math.floor(scaled);
+    const lv = Math.min(levels, base + (scaled - base > (t + 0.5) / 64 ? 1 : 0));
+    lut[v * 64 + t] = pal ? lv : Math.round((lv / levels) * 255);
+  }
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let blocked = false;
+
+  function render() {
+    if (!img.complete || !img.naturalWidth) return;
+    // layout size of the canvas itself (unaffected by the scroll parallax transform)
+    const dot = Math.max(1, Math.round(view.dot));
+    const w = Math.max(1, Math.ceil(canvas.clientWidth / dot));
+    const h = Math.max(1, Math.ceil(canvas.clientHeight / dot));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
+    else ctx.clearRect(0, 0, w, h);
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    let s, y;
+    if (opts.fit === "width") {
+      // full width, bottom-anchored; only grow past that if the poster would be shorter than the hero
+      s = Math.max(w / iw, (h * (w > h ? opts.minHeight || 0 : 0)) / ih) * view.zoom;
+      y = h - ih * s + view.panY * h;
+    } else {
+      s = Math.max(w / iw, h / ih) * view.zoom;
+      y = (h - ih * s) * opts.focusY + view.panY * h;
+    }
+    const dw = iw * s, dh = ih * s;
+    const x = (w - dw) / 2 + view.panX * w;
+    ctx.drawImage(img, x, y, dw, dh);
+
+    if (blocked) return;
+    let data;
+    try { data = ctx.getImageData(0, 0, w, h); }
+    catch { blocked = true; return; } // opened as a file:// page: the plain photo stays instead
+    const d = data.data;
+    for (let yy = 0; yy < h; yy++) {
+      const row = (yy & 7) * 8;
+      for (let xx = 0; xx < w; xx++) {
+        const k = (yy * w + xx) * 4, t = BAYER[row + (xx & 7)];
+        if (pal) {
+          const c = pal[lut[Math.round(0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) * 64 + t]];
+          d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2];
+        } else {
+          d[k] = lut[d[k] * 64 + t]; d[k + 1] = lut[d[k + 1] * 64 + t]; d[k + 2] = lut[d[k + 2] * 64 + t];
+        }
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+  }
+
+  // read the fill colour from the image's top edge so extra space blends in
+  function sampleFill() {
+    if (!opts.fill) return;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 32; c.height = 1;
+      const cx = c.getContext("2d");
+      cx.drawImage(img, 0, 2, img.naturalWidth, 6, 0, 0, 32, 1);
+      const p = cx.getImageData(0, 0, 32, 1).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < 32; i++) { r += p[i * 4]; g += p[i * 4 + 1]; b += p[i * 4 + 2]; }
+      fill = `rgb(${Math.round(r / 32)},${Math.round(g / 32)},${Math.round(b / 32)})`;
+    } catch { /* file:// page: keep the fallback colour */ }
+  }
+
+  const ready = new Promise((res) => {
+    if (img.complete && img.naturalWidth) res();
+    else img.addEventListener("load", res, { once: true });
+  }).then(() => { sampleFill(); render(); });
+  let lastSize = "";
+  const ro = new ResizeObserver(() => {
+    const size = canvas.clientWidth + "x" + canvas.clientHeight;
+    if (size === lastSize) return;                 // same size: the dithered frame is still right
+    lastSize = size;
+    render();
+  });
+  ro.observe(canvas);
+  return { view, render, ready };
+}
+
+function initFooterDither() {
+  const footer = document.querySelector(".footer");
+  createDither(footer, footer.querySelector(".footer__bg"), DITHER_FOOTER);
+}
+
+// Hero: the poster is dithered once at a small, fixed dot size (redrawn only on resize),
+// so every dot stays the same size.
+let heroDither = null;
+function initHeroDither() {
+  const hero = document.querySelector(".hero");
+  const canvas = hero.querySelector(".hero__bg");
+  heroDither = createDither(hero, canvas, DITHER_HERO);
+  // fade the dither in over the plain poster once its first frame exists
+  heroDither.ready.then(() => requestAnimationFrame(() => canvas.classList.add("is--drawn")));
+}
+
+/* ---------- Countdown to departure (footer) ---------- */
+function initCountdown() {
+  const root = document.querySelector("[data-countdown]");
+  if (!root) return;
+  const target = new Date(root.dataset.countdown).getTime();
+  const els = Object.fromEntries([...root.querySelectorAll("[data-unit]")].map((e) => [e.dataset.unit, e]));
+  const done = root.querySelector(".countdown__done");
+  const pad = (n) => String(n).padStart(2, "0");
+  let timer;
+  const tick = () => {
+    const left = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    const parts = { d: Math.floor(left / 86400), h: Math.floor(left / 3600) % 24, m: Math.floor(left / 60) % 60, s: left % 60 };
+    for (const k in parts) {
+      const v = pad(parts[k]);
+      if (els[k].textContent !== v) els[k].textContent = v;
+    }
+    if (left === 0) {
+      root.classList.add("is--done");
+      done.hidden = false;
+      clearInterval(timer);
+    }
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+
+/* ---------- Boot ---------- */
+// the hero must never sit blank: draw it and show the nav immediately, and build the
+// products, schedule and countdown now so the page has its full height from the start;
+// only the text animations (which measure lines) wait for the web fonts below
+initHeroDither();
+heroIntro();
+initShop();
+initPrayer();
+initSchedule();
+initMenu();
+initCountdown();
+
+// the font stylesheets load without blocking paint, so wait for them (then for the
+// fonts themselves) before measuring text for the line animations; never wait over 3s
+const fontSheets = [...document.querySelectorAll('link[rel="stylesheet"][onload]')].map(
+  (l) => l.media === "all" && l.sheet ? Promise.resolve() : new Promise((r) => { l.addEventListener("load", r, { once: true }); l.addEventListener("error", r, { once: true }); })
+);
+const fontsReady = Promise.race([
+  Promise.all(fontSheets).then(() => document.fonts.ready),
+  new Promise((r) => setTimeout(r, 3000)),
+]);
+
+fontsReady.then(async () => {
+  initMarquees();
+  initTilt();
+  initFooterDither();
+  // the text added above can pull in more Korean font pieces: lay it out so the
+  // browser requests them, then let them finish before the line animations measure text
+  const settle = async () => {
+    const until = performance.now() + 3000;
+    do {
+      void document.body.offsetHeight;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]);
+    } while (document.fonts.status !== "loaded" && performance.now() < until);
+  };
+  await settle();
+  heroScroll();
+  await settle();          // the map labels just added may pull in more font files
+  initReveals();
+  ScrollTrigger.refresh();
+  // opened with a link like .../#shop: go there now that the layout is final
+  if (location.hash.length > 1 && document.querySelector(location.hash)) lenis.scrollTo(location.hash, { immediate: true });
+});

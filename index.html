@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // the page sizes itself with scripts, so a restored scroll position lands in the wrong
+    // place on reload; always start from the top (links like #shop still work, see main.js)
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2027 UCM · 이집트 비전트립</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 4 30 28H2z%22 fill=%22%23e0a458%22/%3E%3C/svg%3E">
+  <meta name="claude:search" content="A Korean-language one-page landing site for the 2027 UCM Egypt Vision Trip, February 1 to 15. Visitors land on a full-screen hero of the trip poster drawn with a live dither filter, a dark section that slides over it, a fundraising shop of products sold to support the trip, a draggable photo marquee, a fifteen-day schedule grid, a closing call to action and a footer with a live countdown to the February 1, 2027 departure. Bold black-and-white Inter and Pretendard type with smooth scroll animations, in the style of a studio portfolio site." />
+  <meta name="description" content="2027 UCM 이집트 비전트립 — 2027년 2월 1일–15일." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <!-- font stylesheets load without blocking the first paint (text shows in a fallback font for a moment) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Anton+SC&family=Black+Han+Sans&family=Geist+Mono:wght@500;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <!-- Pretendard: Korean companion to Inter -->
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <!-- start the hero photo download right away, before scripts and fonts -->
+  <link rel="preload" href="assets/web/hero.jpg" as="image" fetchpriority="high" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" id="top">
+    <!-- full-bleed poster (assets/web/hero.jpg), dithered live in js/main.js (initHeroDither) -->
+    <h1 class="visually-hidden">2027 UCM 이집트 비전트립, 2월 1일–15일</h1>
+    <canvas class="hero__bg" role="img" aria-label="2027 UCM 이집트 비전트립 포스터: 사막 위의 낙타들과 이집트 국기, 2월 1일–15일"></canvas>
+
+    <div class="hero__top">
+
+      <div class="hero__cta">
+        <div class="banner">
+          <div class="banner__row">
+            <a data-variant="glass" href="#about" class="button text-s"><span data-text-roll>소개</span></a>
+            <a data-variant="glass" href="#shop" class="button text-s"><span data-text-roll>상품</span></a>
+            <a data-variant="glass" href="#schedule" class="button text-s"><span data-text-roll>일정</span></a>
+            <a data-variant="white" href="#contact" class="button text-s"><span data-text-roll>함께하기</span></a>
+          </div>
+        </div>
+
+        <!-- mobile menu toggle -->
+        <button type="button" data-variant="black" class="button text-s menu-toggle" aria-expanded="false" aria-controls="mobile-menu">
+          <span class="menu-label"><span class="menu-label__word">메뉴</span><span class="menu-label__word">닫기</span></span>
+        </button>
+        <nav class="menu" id="mobile-menu" aria-label="메인 메뉴">
+          <div class="menu__links">
+            <a class="h-l" href="#about">소개</a>
+            <a class="h-l" href="#shop">상품</a>
+            <a class="h-l" href="#schedule">일정</a>
+            <a class="h-l" href="#contact">함께하기</a>
+          </div>
+        </nav>
+      </div>
+
+      <a class="logo" href="#top">
+        <span class="logo__mark">UCM</span>
+        <span class="text-s logo__text">2027 비전트립</span>
+      </a>
+    </div>
+
+  </section>
+
+  <!-- ============ DARK STICKY SECTION ============ -->
+  <section class="clients">
+    <div class="clients__top">
+      <h2 class="h-xl clients__title">2027년 2월, 이집트를 가로지르는 15일</h2>
+    </div>
+    <div class="clients__content-wrap">
+      <div class="clients__content">
+        <!-- topographic map of Egypt; cities are set in CITIES in js/main.js, terrain in js/egypt-dem.js -->
+        <div class="clients__map edge-fade" id="egypt-map" role="img" aria-label="나일강과 방문 도시가 표시된 이집트 지형도">
+          <canvas class="map__canvas"></canvas>
+          <div class="map__markers"></div>
+        </div>
+        <div class="map__banner" aria-live="polite">
+          <div class="map__banner-inner">
+            <h3 class="h-m map__name"><span class="map__name-text"></span><span class="map__index"></span></h3>
+            <p class="text-s map__meta"></p>
+            <p class="text-p map__desc"></p>
+          </div>
+        </div>
+        <div class="map__hint text-s">스크롤해서 이동하기</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FUNDRAISING SHOP ============ -->
+  <!-- Products are listed in PRODUCTS in js/main.js -->
+  <section class="section shop" id="shop" aria-labelledby="shop-title">
+    <!-- layout: heading, toolbar (filter tabs + link), grid of product cards, two per row.
+         Products and categories live in PRODUCTS in js/main.js -->
+    <header class="shop__heading">
+      <p class="text-s" data-reveal-text>비전트립 후원 상품</p>
+      <h2 class="shop__title" id="shop-title" data-reveal>비전트립을 응원해 주세요.</h2>
+    </header>
+    <div class="shop__toolbar">
+      <div class="shop__tabs" id="shop-tabs" role="tablist" aria-label="상품 카테고리"><!-- filled by js --></div>
+      <a class="shop__link text-s" href="#contact"><span data-text-roll>주문 방법</span><span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="shop__panel">
+      <div class="shop__track" id="shop-track" role="tabpanel" aria-label="상품 목록"><!-- filled by js --></div>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section class="section" id="about">
+    <div class="container-l">
+      <div class="about section-flex">
+        <h2 class="h-l" data-reveal>하나의 팀, <span class="desktop-block">이집트를 향한 하나의 마음</span></h2>
+        <div class="container-s about__content section-flex">
+          <div class="about__media" data-reveal-media>
+            <img loading="lazy" class="image-cover" src="assets/web/team.jpg" alt="2027 UCM 이집트 비전트립 팀원들의 흑백 사진" />
+          </div>
+          <p class="text-p" data-reveal-text>2027년 2월 1일부터 15일까지, UCM 팀은 이집트로 떠나 함께 기도하고 예배하며 섬깁니다. 이사야 19장 21절의 약속처럼 이집트가 여호와를 알게 되기를 소망합니다. 이 문단은 팀과 여정에 대한 이야기로 바꿔 주세요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRAYER REQUESTS (accordion) ============ -->
+  <div class="collections-reveal">
+    <section class="section prayer" id="prayer">
+      <div class="prayer__wrap">
+        <div class="prayer__side">
+          <h2 class="prayer__title" data-reveal>기도 제목</h2>
+          <p class="prayer__note">함께 기도해 주시겠어요?<br><a href="#contact">기도로 동참하기</a></p>
+        </div>
+        <ul class="prayer__list">
+          <li class="prayer__item is--open">
+            <h3><button type="button" class="prayer__q" aria-expanded="true" aria-controls="prayer-0" id="prayer-q-0">
+              <span><span class="prayer__num">01</span>거룩함으로 무장하여 하나님만 예배하는 개인이 되도록</span><span class="prayer__icon" aria-hidden="true"></span>
+            </button></h3>
+            <div class="prayer__panel" id="prayer-0" role="region" aria-labelledby="prayer-q-0"><div>
+              <blockquote class="prayer__verse"><p>여호와께 그의 이름에 합당한 영광을 돌리며 거룩한 옷을 입고 여호와께 예배할지어다</p><cite>시편 29:2</cite></blockquote>
+            </div></div>
+          </li>
+          <li class="prayer__item">
+            <h3><button type="button" class="prayer__q" aria-expanded="false" aria-controls="prayer-1" id="prayer-q-1">
+              <span><span class="prayer__num">02</span>사랑으로 연합하여 하나님만 예배하는 팀이 되도록</span><span class="prayer__icon" aria-hidden="true"></span>
+            </button></h3>
+            <div class="prayer__panel" id="prayer-1" role="region" aria-labelledby="prayer-q-1"><div>
+              <blockquote class="prayer__verse"><p>한마음과 한 입으로 하나님 곧 우리 주 예수 그리스도의 아버지께 영광을 돌리게 하려 하노라</p><cite>로마서 15:6</cite></blockquote>
+            </div></div>
+          </li>
+          <li class="prayer__item">
+            <h3><button type="button" class="prayer__q" aria-expanded="false" aria-controls="prayer-2" id="prayer-q-2">
+              <span><span class="prayer__num">03</span>하나님을 알고 하나님만 예배하는 이집트가 되도록</span><span class="prayer__icon" aria-hidden="true"></span>
+            </button></h3>
+            <div class="prayer__panel" id="prayer-2" role="region" aria-labelledby="prayer-q-2"><div>
+              <blockquote class="prayer__verse"><p>여호와께서 자기를 애굽에 알게 하시리니 그 날에 애굽이 여호와를 알고 제물과 예물을 그에게 드리고 경배할 것이요 여호와께 서원하고 그대로 행하리라</p><cite>이사야 19:21</cite></blockquote>
+            </div></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ SCHEDULE (grid w/ filters) ============ -->
+  <section class="section schedule" id="schedule">
+    <div class="schedule__container section-flex">
+      <div class="schedule__title h-l">
+        <h2 data-reveal>15일의 여정</h2>
+        <span class="schedule__count" aria-hidden="true">(<span data-count>15</span>)</span>
+      </div>
+
+      <div class="schedule__content section-flex">
+        <div class="schedule__filters">
+          <div class="schedule__types" role="tablist">
+            <button class="schedule__type text-s is--active" data-filter="all"><span class="link-line-u">전체</span></button>
+            <button class="schedule__type text-s" data-filter="1"><span class="link-line-u">1주차</span></button>
+            <button class="schedule__type text-s" data-filter="2"><span class="link-line-u">2주차</span></button>
+          </div>
+        </div>
+        <ul class="schedule__list" id="schedule-list"><!-- filled by js/main.js --></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CTA + FOOTER ============ -->
+  <div class="cta-footer-group">
+    <footer class="footer" id="contact">
+      <!-- pyramid photo, dithered in js/main.js (initFooterDither) -->
+      <canvas class="footer__bg" aria-hidden="true"></canvas>
+      <div class="footer__shade" aria-hidden="true"></div>
+      <div class="footer__wrapper">
+        <div class="footer__brand">
+          <a class="footer__logo" href="#top" data-tilt>
+            <span class="footer__logo-mark">UCM</span>
+            <span class="text-s">2027 이집트 비전트립</span>
+          </a>
+          <p class="text-p footer__copy">© 2027 UCM. All Rights Reserved.</p>
+        </div>
+        <div class="footer__nav">
+          <div class="footer__col">
+            <div class="footer__item">
+              <p class="text-p">목적지</p>
+              <span class="text-s">이집트 · 2027년 2월 1일–15일</span>
+            </div>
+          </div>
+          <div class="footer__col footer__col--end">
+            <div class="footer__item">
+              <p class="text-p">둘러보기</p>
+              <div class="footer__links">
+                <a class="text-s" href="#shop"><span class="link-line">상품</span></a>
+                <a class="text-s" href="#schedule"><span class="link-line">일정</span></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- live countdown to departure; the date is in data-countdown (Korea time), ticks in js/main.js (initCountdown) -->
+      <div class="footer__countdown" data-countdown="2027-02-01T00:00:00+09:00" role="timer" aria-label="출발까지 남은 시간">
+        <div class="countdown__head">
+          <p class="text-p">출발까지</p>
+          <span class="text-s">2027.02.01</span>
+        </div>
+        <div class="countdown__units">
+          <div class="countdown__unit"><span class="countdown__num" data-unit="d">00</span><span class="countdown__label text-s">일</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="h">00</span><span class="countdown__label text-s">시간</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="m">00</span><span class="countdown__label text-s">분</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="s">00</span><span class="countdown__label text-s">초</span></div>
+        </div>
+        <p class="countdown__done h-l" hidden>이집트로 출발했습니다</p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.min.js"></script>
+  <script src="js/egypt-dem.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
