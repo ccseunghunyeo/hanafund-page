@@ -734,16 +734,23 @@ function heroScroll() {
   overlay.className = "hero__overlay";
   hero.appendChild(overlay);
 
-  // scrub: true = tied straight to the (already smoothed) scroll, so nothing trails behind
-  const st = { trigger: clients, start: "top bottom", end: "top top", scrub: true };
-  // hero content sinks while the black section slides over it, and dims
-  gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
-  // parallax in whole pixels only, so the dither dots stay even while scrolling
-  gsap.to(".hero__bg", {
-    y: () => innerHeight * 0.3, ease: "none", scrollTrigger: { ...st },
-    modifiers: { y: (v) => Math.round(parseFloat(v)) + "px" },
-  });
-  gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { ...st } });
+  // Phones (native touch scrolling): the browser runs these three itself, in step with the finger
+  // (CSS scroll-driven animations, see .css-scroll in style.css). Done from script they trail the
+  // page by a frame, which shows most when swiping back up. Elsewhere (and on older phones) GSAP.
+  if (!matchMedia("(hover: hover)").matches && CSS.supports("animation-timeline: view()")) {
+    document.documentElement.classList.add("css-scroll");
+  } else {
+    // scrub: true = tied straight to the (already smoothed) scroll, so nothing trails behind
+    const st = { trigger: clients, start: "top bottom", end: "top top", scrub: true };
+    // hero content sinks while the black section slides over it, and dims
+    gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
+    // parallax in whole pixels only, so the dither dots stay even while scrolling
+    gsap.to(".hero__bg", {
+      y: () => innerHeight * 0.3, ease: "none", scrollTrigger: { ...st },
+      modifiers: { y: (v) => Math.round(parseFloat(v)) + "px" },
+    });
+    gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { ...st } });
+  }
 
   // ----- Dark section: title, then a scroll-driven trip across the map -----
   // Scroll lengths, in viewport heights:
