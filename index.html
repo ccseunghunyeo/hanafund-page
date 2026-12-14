@@ -103,7 +103,7 @@
     </header>
     <div class="shop__toolbar">
       <div class="shop__tabs" id="shop-tabs" role="tablist" aria-label="상품 카테고리"><!-- filled by js --></div>
-      <a class="shop__link text-s" href="#contact"><span data-text-roll>주문 방법</span><span aria-hidden="true">↗</span></a>
+      <a class="shop__link text-s" href="#shop" data-order><span data-text-roll>주문 신청</span><span aria-hidden="true">↗</span></a>
     </div>
     <div class="shop__panel">
       <div class="shop__track" id="shop-track" role="tabpanel" aria-label="상품 목록"><!-- filled by js --></div>
@@ -212,6 +212,57 @@
       </div>
     </footer>
   </div>
+
+  <!-- ============ ORDER FORM (opened from the shop; sends to Google Sheets, see apps-script/) ============ -->
+  <dialog class="order" id="order" aria-labelledby="order-title" data-lenis-prevent>
+    <form class="order__form" novalidate>
+      <div class="order__head">
+        <h2 class="order__title" id="order-title">주문 신청</h2>
+        <button type="button" class="order__close" data-close aria-label="닫기">×</button>
+      </div>
+      <p class="order__lead">온라인 결제는 없어요. 신청서를 보내 주시면 계좌이체 안내가 나오고, 상품은 <strong>직접 수령</strong>합니다.</p>
+
+      <fieldset class="order__group">
+        <legend>상품 선택</legend>
+        <div class="order__list"></div>
+        <div class="order__total"><span>합계</span><strong data-total>0원</strong></div>
+      </fieldset>
+
+      <label class="order__field"><span>이름 <em>*</em></span>
+        <input name="name" autocomplete="name" maxlength="40" required></label>
+      <label class="order__field"><span>연락처 <em>*</em></span>
+        <input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000" required></label>
+      <label class="order__field"><span>입금자명 <small>이름과 다를 때만 적어 주세요</small></span>
+        <input name="payer" maxlength="40"></label>
+      <label class="order__field"><span>메모 <small>선택</small></span>
+        <textarea name="note" rows="3" maxlength="500" placeholder="요청 사항이나 남기고 싶은 말을 자유롭게 적어 주세요."></textarea></label>
+
+      <p class="order__pickup">상품은 직접 수령입니다. 수령 장소와 시간은 남겨 주신 연락처로 안내해 드려요.</p>
+      <label class="order__consent"><input type="checkbox" name="consent" required>
+        <span>주문 확인과 수령 안내를 위해 이름·연락처를 수집하며, 수령이 끝나면 파기합니다. 이에 동의합니다. <em>*</em></span></label>
+      <!-- left empty by people; bots fill it in -->
+      <input class="order__trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+      <p class="order__error" role="alert" hidden></p>
+      <button type="submit" class="order__submit">주문 신청하기</button>
+    </form>
+
+    <div class="order__done" hidden>
+      <div class="order__head">
+        <h2 class="order__title">신청이 접수됐어요</h2>
+        <button type="button" class="order__close" data-close aria-label="닫기">×</button>
+      </div>
+      <p class="order__lead">주문 번호 <strong data-oid></strong></p>
+      <p class="order__lead">아래 계좌로 <strong data-done-total></strong>을 보내 주세요.</p>
+      <div class="order__bank">
+        <span>토스뱅크</span>
+        <strong>1000-7614-5098</strong>
+        <button type="button" data-copy>계좌 복사</button>
+      </div>
+      <p class="order__lead">입금자명은 <strong data-payer></strong>(으)로 해 주세요. 입금이 확인되면 수령 안내를 연락드릴게요.</p>
+      <button type="button" class="order__submit" data-close>확인</button>
+    </div>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>

@@ -905,6 +905,7 @@ const PRODUCTS = [
       ["규격", "40 g × 15포 (600 g)"],
     ],
     price: ["낱개 20,000원", "2개 세트 30,000원"],
+    order: ["isup-1", "isup-2"],
     images: ["assets/products/isup-sosik.png"],
   },
   {
@@ -912,6 +913,7 @@ const PRODUCTS = [
     category: "음식",
     desc: "손맛",
     price: "6,000원",
+    order: ["onion"],
     images: ["assets/products/onion-jangajji.jpg"],
     fit: "cover",
   },
@@ -922,6 +924,7 @@ const PRODUCTS = [
     category: "영양제",
     desc: "헤비톡클로로필 + 메타 밸런스",
     price: "30,000원",
+    order: ["set2"],
     images: ["assets/products/heavytox-chlorophyll.png", "assets/products/meta-balance.png"],
   },
   {
@@ -931,9 +934,133 @@ const PRODUCTS = [
     category: "영양제",
     desc: "메타 밸런스 + 헤비톡클로로필 + 에이지이 365V3",
     price: "50,000원",
+    order: ["set3"],
     images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"],
   },
 ];
+
+/* ---------- Ordering: form -> your Google Sheet (via Google Apps Script), pay by bank transfer ---------- */
+// Paste the web-app URL from Apps Script here (see apps-script/README.md). Leave "" until then.
+const ORDER_ENDPOINT = "";
+const BANK = { name: "토스뱅크", number: "1000-7614-5098" };
+// what can be ordered; ids and prices must match PRICES in apps-script/Code.gs
+const ORDER_OPTIONS = [
+  { id: "isup-1", name: "아이에스업 소식 · 낱개", price: 20000 },
+  { id: "isup-2", name: "아이에스업 소식 · 2개 세트", price: 30000 },
+  { id: "set2", name: "2종 세트 (헤비톡클로로필 + 메타 밸런스)", price: 30000 },
+  { id: "set3", name: "3종 세트 (메타 밸런스 + 헤비톡클로로필 + 에이지이 365V3)", price: 50000 },
+  { id: "onion", name: "양파 장아찌", price: 6000 },
+];
+const won = (n) => n.toLocaleString("ko-KR") + "원";
+let openOrder = () => {};
+
+function initOrder() {
+  const dlg = document.getElementById("order");
+  if (!dlg || typeof dlg.showModal !== "function") return;
+  const form = dlg.querySelector(".order__form");
+  const done = dlg.querySelector(".order__done");
+  const list = dlg.querySelector(".order__list");
+  const totalEl = dlg.querySelector("[data-total]");
+  const errEl = dlg.querySelector(".order__error");
+  const submit = dlg.querySelector(".order__submit");
+  const qty = Object.fromEntries(ORDER_OPTIONS.map((o) => [o.id, 0]));
+  const MAX = 20;
+
+  const rows = ORDER_OPTIONS.map((o) => {
+    const row = document.createElement("div");
+    row.className = "order__item";
+    row.innerHTML = `
+      <div class="order__item-text"><span class="order__item-name"></span><span class="order__item-price">${won(o.price)}</span></div>
+      <div class="order__qty">
+        <button type="button" data-d="-1" aria-label="${o.name} 하나 빼기">−</button>
+        <output aria-live="polite">0</output>
+        <button type="button" data-d="1" aria-label="${o.name} 하나 더하기">+</button>
+      </div>`;
+    row.querySelector(".order__item-name").textContent = o.name;
+    row.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      qty[o.id] = Math.min(MAX, Math.max(0, qty[o.id] + Number(b.dataset.d)));
+      update();
+    }));
+    list.append(row);
+    return [o, row];
+  });
+
+  const total = () => ORDER_OPTIONS.reduce((s, o) => s + o.price * qty[o.id], 0);
+  function update() {
+    rows.forEach(([o, row]) => {
+      row.querySelector("output").textContent = qty[o.id];
+      row.classList.toggle("is--on", qty[o.id] > 0);
+      row.querySelector('[data-d="-1"]').disabled = qty[o.id] === 0;
+    });
+    totalEl.textContent = won(total());
+  }
+  const showError = (msg) => { errEl.textContent = msg; errEl.hidden = !msg; if (msg) errEl.scrollIntoView({ block: "nearest" }); };
+
+  openOrder = (id) => {
+    form.hidden = false; done.hidden = true; showError("");
+    if (id && qty[id] === 0) qty[id] = 1;          // start with the product that was clicked
+    update();
+    dlg.showModal();
+    lenis.stop();
+  };
+  const close = () => dlg.close();
+  dlg.addEventListener("close", () => lenis.start());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });   // click outside the panel
+  dlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", close));
+  document.querySelectorAll("[data-order]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); openOrder(); }));
+
+  dlg.querySelector("[data-copy]").addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(BANK.number.replace(/-/g, "")); b.textContent = "복사됨"; }
+    catch { b.textContent = "길게 눌러 복사"; }
+    setTimeout(() => (b.textContent = "계좌 복사"), 2000);
+  });
+
+  // short, readable order number, e.g. 0214-K7QM
+  const orderId = () => {
+    const d = new Date(), A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const r = Array.from(crypto.getRandomValues(new Uint8Array(4)), (v) => A[v % A.length]).join("");
+    return String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + r;
+  };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const name = f.name.value.trim(), phone = f.phone.value.trim();
+    const items = ORDER_OPTIONS.filter((o) => qty[o.id] > 0).map((o) => ({ id: o.id, qty: qty[o.id] }));
+    if (!items.length) return showError("상품을 하나 이상 선택해 주세요.");
+    if (!name) { f.name.focus(); return showError("이름을 적어 주세요."); }
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 9 || digits.length > 11) { f.phone.focus(); return showError("연락처를 확인해 주세요. 예: 010-1234-5678"); }
+    if (!f.consent.checked) return showError("개인정보 수집에 동의해 주세요.");
+    if (!ORDER_ENDPOINT) return showError("주문 접수가 아직 연결되지 않았어요. 잠시 후 다시 시도해 주세요.");
+    showError("");
+
+    const id = orderId(), sum = total(), payer = f.payer.value.trim() || name;
+    const body = new URLSearchParams({
+      orderId: id, name, phone, payer, note: f.note.value.trim(),
+      items: JSON.stringify(items), total: String(sum), website: f.website.value,
+    });
+    submit.disabled = true; submit.textContent = "보내는 중…";
+    try {
+      // Apps Script does not send CORS headers: the reply is unreadable, but the row is written
+      await fetch(ORDER_ENDPOINT, { method: "POST", mode: "no-cors", body });
+      done.querySelector("[data-oid]").textContent = id;
+      done.querySelector("[data-done-total]").textContent = won(sum);
+      done.querySelector("[data-payer]").textContent = payer;
+      form.hidden = true; done.hidden = false;
+      dlg.scrollTop = 0;
+      form.reset();
+      Object.keys(qty).forEach((k) => (qty[k] = 0));
+      update();
+    } catch {
+      showError("보내지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      submit.disabled = false; submit.textContent = "주문 신청하기";
+    }
+  });
+  update();
+}
 
 function initShop() {
   const tabsEl = document.getElementById("shop-tabs");
@@ -1009,6 +1136,13 @@ function initShop() {
       prices.append(row);
     });
     cap.append(prices);
+    if (p.order && p.order.length) {
+      const buy = el("button", "pcard__buy", "주문하기");
+      buy.type = "button";
+      buy.setAttribute("aria-label", p.name + " 주문하기");
+      buy.addEventListener("click", () => openOrder(p.order[0]));
+      cap.append(buy);
+    }
     c.append(media, cap);
     return c;
   };
@@ -1303,6 +1437,7 @@ function initCountdown() {
 initHeroDither();
 heroIntro();
 initShop();
+initOrder();
 initPrayer();
 initMenu();
 initCountdown();
