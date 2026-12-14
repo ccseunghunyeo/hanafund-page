@@ -722,3 +722,34 @@ body.is--ready .hero__company { transform: none; }
   .prayer__num { width: auto; font-size: .7em; }
   .prayer__verse cite { font-size: .9375rem; }
 }
+
+/* ---- compact product frames: narrower section, shorter photos, slightly smaller text ---- */
+.shop__heading, .shop__toolbar, .shop__panel { max-width: 68rem; margin-inline: auto; }
+.pcard__media { aspect-ratio: 16 / 10; }
+.pcard:last-child:nth-child(odd) .pcard__media { aspect-ratio: 16 / 5; }
+.pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 16 / 5; }
+.pcard__shots { inset: 1rem; }
+.pcard__badge { width: 5.25rem; }
+.pcard__caption { gap: .375rem; padding: 1.125rem 1.125rem .625rem; min-height: 0; }
+.pcard__name { font-size: 18px; }
+.pcard__desc { font-size: 14px; }
+.pcard__price { font-size: 23px; padding-top: .5rem; }
+.pcard__info { font-size: 13px; line-height: 1.55; padding: 1.25rem 1.5rem; }
+.pcard__info:has(.pcard__info-title:nth-of-type(3)) { font-size: 11.5px; line-height: 1.45; padding: .875rem 1.5rem; }
+.pcard__details > div { grid-template-columns: 5.25rem 1fr; }
+.shop__tab { font-size: 14px; padding: .625rem 1rem; min-height: 2.75rem; }
+.shop__link { font-size: 14px; }
+@media (width <= 767px) {
+  .pcard__media { aspect-ratio: 1 / 1; }
+  .pcard:last-child:nth-child(odd) .pcard__media,
+  .pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 2 / 1; }
+  .pcard__shots { inset: .625rem; }
+  .pcard__badge { width: 4rem; font-size: 1rem; }
+  .pcard__caption { padding: .75rem .625rem .5rem; }
+  .pcard__name { font-size: 14px; }
+  .pcard__desc { font-size: 12px; }
+  .pcard__price { font-size: 17px; }
+  .pcard__info, .pcard__info:has(.pcard__info-title:nth-of-type(3)) { font-size: 11px; padding: .75rem .625rem; }
+  .shop__tab { font-size: 12px; min-height: 2.5rem; }
+  .shop__link { font-size: 12px; }
+}

@@ -14,8 +14,8 @@ const MEDIA  = { duration: 1.2, ease: "power3.out" };                         //
 
 /* ---------- Smooth scroll ---------- */
 const lenis = new Lenis({
-  lerp: 0.07,
-  wheelMultiplier: 0.55,   // slower, heavier wheel feel, as on the reference
+  lerp: 0.12,              // still smooth, but follows the wheel closely (no drift when reversing)
+  wheelMultiplier: 1,
   smoothWheel: true,
   anchors: true,
 });
@@ -509,7 +509,7 @@ function initMap() {
     let to;
     if (i < 0) to = { x: W / 2, y: H / 2, z: 1 };
     else { const [x, y] = target(i); to = { x, y, z: ZOOM }; }
-    gsap.to(cam, { ...to, duration: fromClick ? 1.2 : 1.4, ease: "power3.inOut", overwrite: true, onUpdate: apply });
+    gsap.to(cam, { ...to, duration: fromClick ? 1 : 0.9, ease: "power3.inOut", overwrite: true, onUpdate: apply });
 
     if (i < 0) {
       gsap.to(banner, { opacity: 0, y: 16, duration: 0.4, ease: "power2.out", overwrite: true });
@@ -581,7 +581,8 @@ function heroScroll() {
   overlay.className = "hero__overlay";
   hero.appendChild(overlay);
 
-  const st = { trigger: clients, start: "top bottom", end: "top top", scrub: 1 };
+  // scrub: true = tied straight to the (already smoothed) scroll, so nothing trails behind
+  const st = { trigger: clients, start: "top bottom", end: "top top", scrub: true };
   // hero content sinks while the black section slides over it, and dims
   gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
   // parallax in whole pixels only, so the dither dots stay even while scrolling
@@ -611,7 +612,7 @@ function heroScroll() {
   gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
-      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: 1,
+      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: true,
       onUpdate: (self) => {
         const vh = self.progress * total;            // scrolled, in viewport heights
         const s = vh - INTRO;
