@@ -729,7 +729,7 @@ body.is--ready .hero__company { transform: none; }
 .pcard:last-child:nth-child(odd) .pcard__media { aspect-ratio: 16 / 5; }
 .pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 16 / 5; }
 .pcard__shots { inset: 1rem; }
-.pcard__badge { width: 5.25rem; }
+.pcard__badge { width: 5.25rem; font-size: 1.1875rem; padding: 0 0 .125rem .1875rem; }   /* text sized to sit inside the burst */
 .pcard__caption { gap: .375rem; padding: 1.125rem 1.125rem .625rem; min-height: 0; }
 .pcard__name { font-size: 18px; }
 .pcard__desc { font-size: 14px; }
@@ -744,7 +744,7 @@ body.is--ready .hero__company { transform: none; }
   .pcard:last-child:nth-child(odd) .pcard__media,
   .pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 2 / 1; }
   .pcard__shots { inset: .625rem; }
-  .pcard__badge { width: 4rem; font-size: 1rem; }
+  .pcard__badge { width: 4rem; font-size: .875rem; padding: 0 0 .125rem .125rem; }
   .pcard__caption { padding: .75rem .625rem .5rem; }
   .pcard__name { font-size: 14px; }
   .pcard__desc { font-size: 12px; }
