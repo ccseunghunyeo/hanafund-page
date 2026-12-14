@@ -935,7 +935,8 @@ const DITHER_HERO = {
   minHeight: 0.8,           // on wide screens the poster covers at least the visible hero (canvas is 125% tall)
   // gentle motion, drawn off the main thread so scrolling stays smooth:
   //   fps     how often the dots change          shimmer  heat-haze sway near the ground, in dots
-  live: { fps: 10, shimmer: 1 },
+  //   glow    strength of the soft light bands drifting across the poster (0 = off)
+  live: { fps: 14, shimmer: 1.4, glow: 16 },
 };
 const DITHER_FOOTER = {
   src: "assets/web/pyramid.jpg",
@@ -1057,7 +1058,8 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     const B = ${JSON.stringify(BAYER)};
     const OFF = [[0,0],[4,4],[4,0],[0,4],[2,6],[6,2],[6,6],[2,2]];
     let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false, f = 0;
-    const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0};
+    const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0}, glow = ${+cfg.glow || 0};
+    let wave = new Int16Array(0);
     onmessage = (e) => {
       const m = e.data;
       if (m.type === "lut") lut = m.lut;
@@ -1073,14 +1075,18 @@ function startLiveDither(canvas, ctx, lut, cfg) {
       busy = true;
       const t = performance.now() / 1000, [ox, oy] = OFF[f++ % OFF.length];
       const out = new ImageData(w, h), d = out.data;
+      // light bands along the diagonal (x + y), drifting slowly: a brightness offset per diagonal
+      if (wave.length !== w + h) wave = new Int16Array(w + h);
+      for (let i = 0; i < w + h; i++) wave[i] = glow ? Math.round(glow * (Math.sin(i * 0.009 - t * 0.9) * 0.7 + Math.sin(i * 0.023 + t * 1.7) * 0.3)) : 0;
+      const lv = (v, g) => { v += g; return v < 0 ? 0 : v > 255 ? 255 : v; };
       for (let y = 0; y < h; y++) {
         const g = y / h, wgt = g * g * g;          // haze grows towards the ground
         const dx = amp ? Math.round(amp * wgt * (Math.sin(y * 0.06 + t * 2.4) + 0.5 * Math.sin(y * 0.017 - t * 1.3))) : 0;
         const row = ((y + oy) & 7) * 8, base = y * w;
         for (let x = 0; x < w; x++) {
           let sx = x + dx; if (sx < 0) sx = 0; else if (sx >= w) sx = w - 1;
-          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)];
-          d[o] = lut[src[k] * 64 + th]; d[o + 1] = lut[src[k + 1] * 64 + th]; d[o + 2] = lut[src[k + 2] * 64 + th]; d[o + 3] = 255;
+          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)], g = wave[x + y];
+          d[o] = lut[lv(src[k], g) * 64 + th]; d[o + 1] = lut[lv(src[k + 1], g) * 64 + th]; d[o + 2] = lut[lv(src[k + 2], g) * 64 + th]; d[o + 3] = 255;
         }
       }
       createImageBitmap(out).then((bmp) => postMessage({ bmp, w, h }, [bmp]));
