@@ -933,6 +933,9 @@ const DITHER_HERO = {
   fit: "width",             // whole poster width always visible, anchored to the bottom
   fill: "#69aed5",          // fallback sky colour; normally read from the poster's top edge
   minHeight: 0.8,           // on wide screens the poster covers at least the visible hero (canvas is 125% tall)
+  // gentle motion, drawn off the main thread so scrolling stays smooth:
+  //   fps     how often the dots change          shimmer  heat-haze sway near the ground, in dots
+  live: { fps: 10, shimmer: 1 },
 };
 const DITHER_FOOTER = {
   src: "assets/web/pyramid.jpg",
@@ -966,6 +969,7 @@ function createDither(container, canvas, opts) {
   }
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   let blocked = false;
+  const live = opts.live && !pal ? startLiveDither(canvas, ctx, lut, opts.live) : null;
 
   function render() {
     if (!img.complete || !img.naturalWidth) return;
@@ -996,6 +1000,7 @@ function createDither(container, canvas, opts) {
     try { data = ctx.getImageData(0, 0, w, h); }
     catch { blocked = true; return; } // opened as a file:// page: the plain photo stays instead
     const d = data.data;
+    if (live) live.source(w, h, d);                // the worker animates from the undithered frame
     for (let yy = 0; yy < h; yy++) {
       const row = (yy & 7) * 8;
       for (let xx = 0; xx < w; xx++) {
@@ -1038,7 +1043,65 @@ function createDither(container, canvas, opts) {
     render();
   });
   ro.observe(canvas);
+  if (live) live.watch(container);
   return { view, render, ready };
+}
+
+// Animated dither: a worker re-dithers the photo ~10×/s with a drifting threshold pattern and a
+// soft heat-haze sway towards the bottom, and hands back finished frames (drawing one is cheap).
+// Pauses when the section is off screen, the tab is hidden, or reduced motion is preferred.
+function startLiveDither(canvas, ctx, lut, cfg) {
+  if (typeof Worker === "undefined" || typeof createImageBitmap === "undefined") return null;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const code = `
+    const B = ${JSON.stringify(BAYER)};
+    const OFF = [[0,0],[4,4],[4,0],[0,4],[2,6],[6,2],[6,6],[2,2]];
+    let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false, f = 0;
+    const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0};
+    onmessage = (e) => {
+      const m = e.data;
+      if (m.type === "lut") lut = m.lut;
+      else if (m.type === "src") { src = m.data; w = m.w; h = m.h; }
+      else if (m.type === "run") { on = m.on; if (on && !timer) tick(); }
+      else if (m.type === "done") busy = false;
+    };
+    function tick() {
+      timer = 0;
+      if (!on) return;
+      timer = setTimeout(tick, 1000 / fps);
+      if (!src || busy) return;                    // skip a beat rather than queue frames up
+      busy = true;
+      const t = performance.now() / 1000, [ox, oy] = OFF[f++ % OFF.length];
+      const out = new ImageData(w, h), d = out.data;
+      for (let y = 0; y < h; y++) {
+        const g = y / h, wgt = g * g * g;          // haze grows towards the ground
+        const dx = amp ? Math.round(amp * wgt * (Math.sin(y * 0.06 + t * 2.4) + 0.5 * Math.sin(y * 0.017 - t * 1.3))) : 0;
+        const row = ((y + oy) & 7) * 8, base = y * w;
+        for (let x = 0; x < w; x++) {
+          let sx = x + dx; if (sx < 0) sx = 0; else if (sx >= w) sx = w - 1;
+          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)];
+          d[o] = lut[src[k] * 64 + th]; d[o + 1] = lut[src[k + 1] * 64 + th]; d[o + 2] = lut[src[k + 2] * 64 + th]; d[o + 3] = 255;
+        }
+      }
+      createImageBitmap(out).then((bmp) => postMessage({ bmp, w, h }, [bmp]));
+    }`;
+  let worker;
+  try { worker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
+  catch { return null; }
+  worker.postMessage({ type: "lut", lut });
+  worker.onmessage = (e) => {
+    const { bmp, w, h } = e.data;
+    if (w === canvas.width && h === canvas.height) ctx.drawImage(bmp, 0, 0); // ignore frames from before a resize
+    bmp.close();
+    worker.postMessage({ type: "done" });
+  };
+  let visible = false;
+  const update = () => worker.postMessage({ type: "run", on: visible && !document.hidden });
+  document.addEventListener("visibilitychange", update);
+  return {
+    source(w, h, data) { const copy = new Uint8ClampedArray(data); worker.postMessage({ type: "src", w, h, data: copy }, [copy.buffer]); },
+    watch(el) { new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el); },
+  };
 }
 
 function initFooterDither() {
