@@ -189,7 +189,8 @@ html.lenis, html.lenis body { height: auto; }
 .logo { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .5rem; }
 .hero__cta { margin-left: auto; }
 .logo__text { color: var(--white); font-weight: 800; transition: color .4s; }
-.hero__top:has(.menu.is--open) .logo__text { color: var(--black); }
+.menu-open .logo__text { color: var(--black); }
+.menu-open .hero__top { z-index: 40; }   /* logo + 닫기 stay above the open menu panel */
 .logo__mark { background: var(--black); color: var(--accent); padding: .25rem .4rem; border-radius: .125rem; font-size: .875em; letter-spacing: -.02em; }
 /* navbar sizing (banner buttons, mobile menu button, logo) */
 .hero__top .banner { padding: .53rem; gap: .75rem; max-width: 29rem; }
@@ -533,8 +534,10 @@ body.is--ready .hero__company { transform: none; }
    ========================================================= */
 .about { gap: 5rem; }
 .about__content { gap: 3.75rem; }
-.about__media { width: 100%; aspect-ratio: 1 / 1.5; border-radius: .3125rem; overflow: hidden; }
-@media (width <= 767px) { .about { gap: 2.5rem; } .about__content { gap: 2.5rem; } .about__media { aspect-ratio: 1; } }
+/* the whole poster, uncropped, at its own proportions, as large as fits */
+.about__media { width: min(44rem, 100%); border-radius: .3125rem; overflow: hidden; background: #4b4d50; }
+.about__media img { display: block; width: 100%; height: auto; aspect-ratio: 1400 / 1980; }
+@media (width <= 767px) { .about { gap: 2.5rem; } .about__content { gap: 2.5rem; } .about__media { width: 100%; } }
 
 /* =========================================================
    Draggable marquee
@@ -556,37 +559,6 @@ body.is--ready .hero__company { transform: none; }
 @media (width <= 767px) {
   .mcard { height: 8.875rem; }
   .mcard.wide { width: 12.5rem; } .mcard.square { width: 8.875rem; } .mcard.tight { width: 6.65625rem; }
-}
-
-/* =========================================================
-   Schedule grid (venues-style)
-   ========================================================= */
-.schedule { background: var(--grey); z-index: 20; }
-.schedule__container { gap: 5rem; width: 100%; padding: 0 1.25rem; }
-.schedule__title { position: relative; width: max-content; max-width: 100%; }
-.schedule__count { position: absolute; top: 0; left: calc(100% + .4375rem); font-size: .5em; letter-spacing: -.025em; line-height: 1.2; white-space: nowrap; }
-.schedule__content { gap: 2rem; width: 100%; }
-.schedule__filters { display: flex; justify-content: flex-start; width: 100%; }
-.schedule__types { display: flex; gap: 1.5rem; }
-.schedule__type { padding: .625rem 0; }
-.schedule__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3125rem; width: 100%; }
-.schedule__list li { transition: opacity .4s, transform .4s var(--ease-out); }
-.schedule__list li.is--hidden { display: none; }
-.scard {
-  position: relative; display: flex; flex-direction: column; gap: .75rem;
-  height: 100%; padding: 1.25rem; text-align: left;
-  background: var(--white); border-radius: .3125rem;
-  transition: opacity .3s, background-color .3s;
-}
-.scard__date { color: #888; }
-.scard__icon { position: absolute; top: 1.25rem; right: 1.25rem; }
-@media (hover: hover) {
-  .schedule__list:has(li:hover) li:not(:hover) .scard { opacity: .5; background-color: transparent; }
-}
-@media (width <= 767px) {
-  .schedule__container { gap: 2.5rem; padding: 0 1rem; }
-  .schedule__list { grid-template-columns: 1fr; }
-  .scard { padding: 1rem; }
 }
 
 /* =========================================================
@@ -729,7 +701,7 @@ body.is--ready .hero__company { transform: none; }
 .pcard:last-child:nth-child(odd) .pcard__media { aspect-ratio: 16 / 5; }
 .pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 16 / 5; }
 .pcard__shots { inset: 1rem; }
-.pcard__badge { width: 5.25rem; font-size: 1.1875rem; padding: 0 0 .125rem .1875rem; }   /* text sized to sit inside the burst */
+.pcard__badge { width: 5.25rem; font-size: 1.1875rem; padding: .21rem .16rem 0 0; }   /* text centred on the burst's white middle (48.5% across, 52% down) */
 .pcard__caption { gap: .375rem; padding: 1.125rem 1.125rem .625rem; min-height: 0; }
 .pcard__name { font-size: 18px; }
 .pcard__desc { font-size: 14px; }
@@ -744,7 +716,7 @@ body.is--ready .hero__company { transform: none; }
   .pcard:last-child:nth-child(odd) .pcard__media,
   .pcard:last-child:nth-child(odd) .pcard__media--cover { aspect-ratio: 2 / 1; }
   .pcard__shots { inset: .625rem; }
-  .pcard__badge { width: 4rem; font-size: .875rem; padding: 0 0 .125rem .125rem; }
+  .pcard__badge { width: 4rem; font-size: .875rem; padding: .16rem .12rem 0 0; }
   .pcard__caption { padding: .75rem .625rem .5rem; }
   .pcard__name { font-size: 14px; }
   .pcard__desc { font-size: 12px; }

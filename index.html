@@ -12,7 +12,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <meta name="claude:search" content="A Korean-language one-page landing site for the 2027 UCM Egypt Vision Trip, February 1 to 15. Visitors land on a full-screen hero of the trip poster drawn with a live dither filter, a dark section that slides over it, a fundraising shop of products sold to support the trip, a draggable photo marquee, a fifteen-day schedule grid, a closing call to action and a footer with a live countdown to the February 1, 2027 departure. Bold black-and-white Inter and Pretendard type with smooth scroll animations, in the style of a studio portfolio site." />
+  <meta name="claude:search" content="A Korean-language one-page landing site for the 2027 UCM Egypt Vision Trip, February 1 to 15. Visitors land on a full-screen hero of the trip poster drawn with a live dither filter, a dark section with a scroll-driven map of Egypt, a fundraising shop of products sold to support the trip, an accordion of the team's prayer requests with Bible verses, and a footer with a live countdown to the February 1, 2027 departure. Bold black-and-white Inter and Pretendard type with smooth scroll animations." />
   <meta name="description" content="2027 UCM 이집트 비전트립 — 2027년 2월 1일–15일." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -41,7 +41,7 @@
           <div class="banner__row">
             <a data-variant="glass" href="#about" class="button text-s"><span data-text-roll>소개</span></a>
             <a data-variant="glass" href="#shop" class="button text-s"><span data-text-roll>상품</span></a>
-            <a data-variant="glass" href="#schedule" class="button text-s"><span data-text-roll>일정</span></a>
+            <a data-variant="glass" href="#prayer" class="button text-s"><span data-text-roll>기도 제목</span></a>
             <a data-variant="white" href="#contact" class="button text-s"><span data-text-roll>함께하기</span></a>
           </div>
         </div>
@@ -54,7 +54,7 @@
           <div class="menu__links">
             <a class="h-l" href="#about">소개</a>
             <a class="h-l" href="#shop">상품</a>
-            <a class="h-l" href="#schedule">일정</a>
+            <a class="h-l" href="#prayer">기도 제목</a>
             <a class="h-l" href="#contact">함께하기</a>
           </div>
         </nav>
@@ -115,10 +115,10 @@
     <div class="container-l">
       <div class="about section-flex">
         <h2 class="h-l" data-reveal>하나의 팀, <span class="desktop-block">이집트를 향한 하나의 마음</span></h2>
+        <div class="about__media" data-reveal-media>
+          <img loading="lazy" src="assets/web/team.jpg" width="1400" height="1980" alt="2027 UCM 이집트 비전트립 포스터: 팀원들의 흑백 사진" />
+        </div>
         <div class="container-s about__content section-flex">
-          <div class="about__media" data-reveal-media>
-            <img loading="lazy" class="image-cover" src="assets/web/team.jpg" alt="2027 UCM 이집트 비전트립 팀원들의 흑백 사진" />
-          </div>
           <p class="text-p" data-reveal-text>2027년 2월 1일부터 15일까지, UCM 팀은 이집트로 떠나 함께 기도하고 예배하며 섬깁니다. 이사야 19장 21절의 약속처럼 이집트가 여호와를 알게 되기를 소망합니다. 이 문단은 팀과 여정에 대한 이야기로 바꿔 주세요.</p>
         </div>
       </div>
@@ -163,27 +163,6 @@
     </section>
   </div>
 
-  <!-- ============ SCHEDULE (grid w/ filters) ============ -->
-  <section class="section schedule" id="schedule">
-    <div class="schedule__container section-flex">
-      <div class="schedule__title h-l">
-        <h2 data-reveal>15일의 여정</h2>
-        <span class="schedule__count" aria-hidden="true">(<span data-count>15</span>)</span>
-      </div>
-
-      <div class="schedule__content section-flex">
-        <div class="schedule__filters">
-          <div class="schedule__types" role="tablist">
-            <button class="schedule__type text-s is--active" data-filter="all"><span class="link-line-u">전체</span></button>
-            <button class="schedule__type text-s" data-filter="1"><span class="link-line-u">1주차</span></button>
-            <button class="schedule__type text-s" data-filter="2"><span class="link-line-u">2주차</span></button>
-          </div>
-        </div>
-        <ul class="schedule__list" id="schedule-list"><!-- filled by js/main.js --></ul>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ CTA + FOOTER ============ -->
   <div class="cta-footer-group">
     <footer class="footer" id="contact">
@@ -210,7 +189,7 @@
               <p class="text-p">둘러보기</p>
               <div class="footer__links">
                 <a class="text-s" href="#shop"><span class="link-line">상품</span></a>
-                <a class="text-s" href="#schedule"><span class="link-line">일정</span></a>
+                <a class="text-s" href="#prayer"><span class="link-line">기도 제목</span></a>
               </div>
             </div>
           </div>

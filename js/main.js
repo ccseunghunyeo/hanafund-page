@@ -899,60 +899,26 @@ function initShop() {
   select(0);
 }
 
-/* ---------- Schedule grid ---------- */
-// Placeholder days: replace titles with the real itinerary.
-const SCHEDULE = Array.from({ length: 15 }, (_, i) => ({
-  day: i + 1,
-  date: `2027년 2월 ${i + 1}일`,
-  title: i === 0 ? "출발" : i === 14 ? "귀국" : "세부 일정 추후 공지",
-}));
-
-function initSchedule() {
-  const list = document.getElementById("schedule-list");
-  list.innerHTML = SCHEDULE.map((d) => `
-    <li data-week="${d.day <= 7 ? 1 : 2}">
-      <div class="scard">
-        <h3 class="h-s">${d.day}일차</h3>
-        <p class="text-s scard__date">${d.date}</p>
-        <p class="text-p">${d.title}</p>
-      </div>
-    </li>`).join("");
-
-  const items = [...list.children];
-  const count = document.querySelector("[data-count]");
-  gsap.set(items, { autoAlpha: 0, y: 20 });
-  onEnter(list, () => gsap.to(items, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.03 }), "top 85%");
-
-  document.querySelectorAll(".schedule__type").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".schedule__type").forEach((b) => b.classList.toggle("is--active", b === btn));
-      const f = btn.dataset.filter;
-      const show = items.filter((li) => f === "all" || li.dataset.week === f);
-      gsap.to(list, {
-        autoAlpha: 0, duration: 0.25, onComplete: () => {
-          items.forEach((li) => li.classList.toggle("is--hidden", !show.includes(li)));
-          gsap.fromTo(show, { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out", stagger: 0.03 });
-          gsap.set(list, { autoAlpha: 1 });
-          ScrollTrigger.refresh();
-        },
-      });
-      const n = { v: +count.textContent };
-      gsap.to(n, { v: show.length, duration: 0.6, ease: "power2.out", onUpdate: () => (count.textContent = Math.round(n.v)) });
-    });
-  });
-}
-
 /* ---------- Mobile menu ---------- */
 function initMenu() {
   const btn = document.querySelector(".menu-toggle");
   const menu = document.getElementById("mobile-menu");
+  // the hero header is moved by a scroll transform, which would shrink a fixed panel inside it
+  // to the header's own box: keep the panel at the top level so it covers the whole screen
+  document.body.appendChild(menu);
   const set = (open) => {
     btn.setAttribute("aria-expanded", open);
     menu.classList.toggle("is--open", open);
+    document.body.classList.toggle("menu-open", open);
     open ? lenis.stop() : lenis.start();
   };
   btn.addEventListener("click", () => set(btn.getAttribute("aria-expanded") !== "true"));
-  menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => set(false)));
+  // close first (smooth scroll is paused while the menu is open), then go to the section
+  menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", (e) => {
+    const target = document.querySelector(a.getAttribute("href"));
+    set(false);
+    if (target) { e.preventDefault(); lenis.scrollTo(target, { duration: 1.2 }); }
+  }));
 }
 
 /* ---------- Dither filter (hero + footer) ---------- */
@@ -1119,13 +1085,12 @@ function initCountdown() {
 
 /* ---------- Boot ---------- */
 // the hero must never sit blank: draw it and show the nav immediately, and build the
-// products, schedule and countdown now so the page has its full height from the start;
+// products and countdown now so the page has its full height from the start;
 // only the text animations (which measure lines) wait for the web fonts below
 initHeroDither();
 heroIntro();
 initShop();
 initPrayer();
-initSchedule();
 initMenu();
 initCountdown();
 
