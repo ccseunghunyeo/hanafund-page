@@ -725,3 +725,23 @@ body.is--ready .hero__company { transform: none; }
   .shop__tab { font-size: 12px; min-height: 2.5rem; }
   .shop__link { font-size: 12px; }
 }
+
+/* ---- about: faint drifting contour lines behind the heading ---- */
+#about > .container-l { position: relative; z-index: 1; }
+.about__lines {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: -8%; top: 0; width: 116%; max-width: none; height: min(150%, calc(var(--vh) * 130));
+  opacity: 0; transition: opacity 1.6s ease-out;
+  /* strongest behind the heading, fading out before the poster */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 38%, transparent 78%);
+          mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 38%, transparent 78%);
+  animation: about-drift 46s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.about__lines.is--drawn { opacity: 1; }
+@keyframes about-drift {
+  0%   { transform: translate3d(-2.5%, 0, 0) rotate(-1.5deg) scale(1); }
+  50%  { transform: translate3d(1.5%, -2%, 0) rotate(0deg) scale(1.04); }
+  100% { transform: translate3d(3%, 1.5%, 0) rotate(1.5deg) scale(1.02); }
+}
+@media (prefers-reduced-motion: reduce) { .about__lines { animation: none; } }

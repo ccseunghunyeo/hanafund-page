@@ -544,7 +544,8 @@ function initMap() {
   const ro = new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(setup, paths ? 150 : 0); });
   ro.observe(root);
   setup();
-  return { focus };
+  // the contour shapes, for reuse elsewhere (the faint lines behind the about heading)
+  return { focus, shapes: () => paths && { paths, W, H, proj } };
 }
 
 /* ---------- Prayer requests: accordion, one open at a time ---------- */
@@ -570,6 +571,53 @@ function initPrayer() {
       refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 50);
     });
   });
+}
+
+/* ---------- About: faint contour lines of Egypt drifting behind the heading ---------- */
+// Drawn once into a canvas (redrawn only when the width changes); the drift is a CSS animation
+// of the whole canvas, so it costs nothing while scrolling.
+function initAboutLines(map) {
+  const section = document.getElementById("about");
+  if (!section) return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "about__lines";
+  canvas.setAttribute("aria-hidden", "true");
+  section.prepend(canvas);
+  const ctx = canvas.getContext("2d");
+  let lastW = 0;
+
+  function draw() {
+    const shapes = map.shapes();
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!shapes || !cw || !ch) return;
+    if (Math.round(cw) === lastW) return;
+    lastW = Math.round(cw);
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    const { paths, proj } = shapes;
+    // zoom in on the mountains between the Red Sea and Sinai (densest contours), the same
+    // stretch of land on every screen: about 6° of longitude across the canvas (4° on phones)
+    const [fx, fy] = proj(33.4, 28.2), [ex] = proj(34.4, 28.2);
+    const s = cw / ((cw < 700 ? 4 : 6) * (ex - fx));
+    const tx = cw / 2 - fx * s, ty = ch * 0.3 - fy * s;
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+    ctx.clearRect(-1e4, -1e4, 2e4, 2e4);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const px = 1 / s;
+    const stroke = (p, a, w) => { ctx.strokeStyle = `rgba(0,0,0,${a})`; ctx.lineWidth = w * px; ctx.stroke(p); };
+    stroke(paths.lineOut, 0.07, 1);
+    stroke(paths.line, 0.07, 1);
+    stroke(paths.lineOutIndex, 0.12, 1);
+    stroke(paths.lineIndex, 0.12, 1.2);
+    stroke(paths.coast, 0.16, 1.2);
+    stroke(paths.nile, 0.16, 1.4);
+    paths.branches.forEach((b) => stroke(b, 0.16, 1.2));
+    canvas.classList.add("is--drawn");
+  }
+
+  let t = 0;
+  new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, lastW ? 200 : 0); }).observe(canvas);
+  draw();
 }
 
 /* ---------- Hero ↔ dark section transition ---------- */
@@ -599,6 +647,7 @@ function heroScroll() {
   //   1.7 – …   one STEP per city, then a short hold
   const STEP = 0.7, INTRO = 1.7, HOLD = 0.4;
   const map = initMap();
+  initAboutLines(map);
   const wrap = document.querySelector(".clients__content-wrap");
   const total = INTRO + STOPS.length * STEP + HOLD;
   // section height = wrap height (wrap overlaps the sticky title by 100vh)
