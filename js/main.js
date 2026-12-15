@@ -1479,7 +1479,7 @@ function createDither(container, canvas, opts) {
 // Animated dither: a worker re-dithers the photo several times a second with a drifting threshold
 // pattern and a soft heat-haze sway towards the bottom, and hands back finished frames (drawing
 // one is cheap, so it keeps going while the page scrolls).
-// It answers to touch: a soft light follows the finger or the cursor, and a tap sends out a ring.
+// It answers to touch: a soft light follows the finger or the cursor.
 // Pauses when the section is off screen, the tab is hidden, or reduced motion is preferred.
 function startLiveDither(canvas, ctx, lut, cfg) {
   if (typeof Worker === "undefined" || typeof createImageBitmap === "undefined") return null;
@@ -1489,10 +1489,9 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     const OFF = [[0,0],[4,4],[4,0],[0,4],[2,6],[6,2],[6,6],[2,2]];
     let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false;
     const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0}, glow = ${+cfg.glow || 0};
-    const touchFps = ${+cfg.touchFps || 24}, PTR_MS = 900, RING_MS = 1300;
+    const touchFps = ${+cfg.touchFps || 24}, PTR_MS = 900;
     let wave = new Int16Array(0), extra = new Int16Array(0);
     let ptr = null;                                // { x, y, t }: where the finger or cursor last was
-    const rings = [];                              // { x, y, t }: taps
     onmessage = (e) => {
       const m = e.data;
       if (m.type === "lut") lut = m.lut;
@@ -1500,11 +1499,10 @@ function startLiveDither(canvas, ctx, lut, cfg) {
       else if (m.type === "run") { on = m.on; if (on && !timer) tick(); }
       else if (m.type === "done") busy = false;
       else if (m.type === "ptr") { ptr = { x: m.x, y: m.y, t: performance.now() }; wake(); }
-      else if (m.type === "tap") { rings.push({ x: m.x, y: m.y, t: performance.now() }); if (rings.length > 4) rings.shift(); wake(); }
     };
     // a touch shouldn't wait for the next slow beat
     function wake() { if (on && timer) { clearTimeout(timer); timer = setTimeout(tick, 0); } }
-    // brightness added by touch, per pixel: a soft spot under the pointer, a ring growing from each tap
+    // brightness added by touch, per pixel: a soft spot under the pointer
     function touchLight(now) {
       if (extra.length !== w * h) extra = new Int16Array(w * h); else extra.fill(0);
       const unit = Math.max(w, h) / 100;           // sizes follow the picture, not the screen
@@ -1517,25 +1515,14 @@ function startLiveDither(canvas, ctx, lut, cfg) {
           if (d2 < R2) { const k = 1 - d2 / R2; extra[y * w + x] += S * k * k; }
         }
       }
-      for (const r of rings) {
-        const age = (now - r.t) / RING_MS, rad = (3 + 38 * (1 - (1 - age) * (1 - age))) * unit;
-        const W = (2.2 + 3 * age) * unit, A = 85 * (1 - age), R = rad + W;
-        const y0 = Math.max(0, Math.floor(r.y - R)), y1 = Math.min(h - 1, Math.ceil(r.y + R));
-        const x0 = Math.max(0, Math.floor(r.x - R)), x1 = Math.min(w - 1, Math.ceil(r.x + R));
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const k = 1 - Math.abs(Math.sqrt((x - r.x) * (x - r.x) + (y - r.y) * (y - r.y)) - rad) / W;
-          if (k > 0) extra[y * w + x] += A * k;
-        }
-      }
       return extra;
     }
     function tick() {
       timer = 0;
       if (!on) return;
       const now = performance.now();
-      while (rings.length && now - rings[0].t > RING_MS) rings.shift();
       if (ptr && now - ptr.t > PTR_MS) ptr = null;
-      const touched = !!ptr || rings.length > 0;
+      const touched = !!ptr;
       timer = setTimeout(tick, 1000 / (touched ? touchFps : fps));
       if (!src || busy) return;                    // skip a beat rather than queue frames up
       busy = true;
@@ -1591,10 +1578,6 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     });
   };
   const listen = (el) => {
-    el.addEventListener("pointerdown", (e) => {
-      const r = canvas.getBoundingClientRect();
-      worker.postMessage({ type: "tap", x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height });
-    }, { passive: true });
     el.addEventListener("pointermove", (e) => point("ptr", e), { passive: true });
     // a finger that starts scrolling stops sending pointer moves; touch moves keep coming
     el.addEventListener("touchmove", (e) => e.touches[0] && point("ptr", e.touches[0]), { passive: true });
