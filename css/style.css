@@ -751,6 +751,9 @@ body.is--ready .hero__company { transform: none; }
   .pcard__desc { font-size: 12px; }
   .pcard__price { font-size: 17px; }
   .pcard__info, .pcard__info:has(.pcard__info-title:nth-of-type(3)) { font-size: 11px; padding: .75rem .625rem; }
+  /* narrow cards: each label sits above its text, so sentences use the full width */
+  .pcard__details { gap: .5rem; }
+  .pcard__details > div { grid-template-columns: 1fr; gap: .0625rem; }
   .shop__tab { font-size: 12px; min-height: 2.5rem; }
   .shop__link { font-size: 12px; }
 }
