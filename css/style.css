@@ -930,3 +930,6 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or o
 @keyframes clients-title-out { from { translate: 0 0; opacity: 1; } to { translate: 0 -120%; opacity: 0; } }
 /* no rubber-band bounce at the top and bottom of the page on touch screens */
 @media (hover: none) { html, body { overscroll-behavior-y: none; } }
+/* long ingredient runs without spaces (e.g. 비타민(A•B1•B2•…)) may wrap anywhere, so they never
+   run past the card edge on narrow phones */
+.pcard__details dd { min-width: 0; overflow-wrap: anywhere; }
