@@ -13,21 +13,45 @@ const TEXT   = { duration: 1.0, stagger: 0.08,  ease: "power3.out", offset: 25 }
 const MEDIA  = { duration: 1.2, ease: "power3.out" };                         // images
 
 /* ---------- Smooth scroll ---------- */
-// Phones/tablets: Lenis also drives finger scrolling (syncTouch). Left to the browser, iPhone Safari
-// moves the page on its own thread while the scroll effects follow a step behind, and its address
-// bar slides in and out mid-swipe: that read as stutter, jumps and lag. Driven here, the page and
-// every effect move together in the same frame, up and down.
+// Computers: Lenis smooths the mouse wheel / trackpad.
+// Phones and tablets: no Lenis at all. Even with its touch smoothing off, Lenis puts non-passive
+// touch listeners on the window, and iPhone Safari then waits for the page's script before moving
+// the page on every finger movement (felt as lag). There, a stand-in with the same few methods
+// uses the browser's own scrolling.
 const touchDevice = matchMedia("(hover: none) and (pointer: coarse)").matches;
-const lenis = new Lenis({
+const lenis = touchDevice ? nativeScroll() : new Lenis({
   lerp: 0.12,              // still smooth, but follows the wheel closely (no drift when reversing)
   wheelMultiplier: 1,
   smoothWheel: true,
-  syncTouch: touchDevice,
-  syncTouchLerp: 0.1,      // glide after the finger lifts (higher = stops sooner)
-  touchInertiaMultiplier: 28,
   allowNestedScroll: true, // the order form and other inner scroll areas scroll on their own
   anchors: true,
 });
+
+// the parts of Lenis this page uses, on native scrolling
+function nativeScroll() {
+  const root = document.documentElement;
+  // in-page links (#shop, #prayer…) glide there, as Lenis' anchors option does on computers
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || a.getAttribute("href").length < 2) return;
+    const el = document.querySelector(a.getAttribute("href"));
+    if (!el) return;
+    e.preventDefault();
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "smooth" });
+  });
+  return {
+    on() {},                                     // ScrollTrigger listens to native scroll itself
+    raf() {},
+    scrollTo(target, { immediate = false } = {}) {
+      const el = typeof target === "string" ? document.querySelector(target) : target;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + scrollY;
+      scrollTo({ top, behavior: immediate ? "instant" : "smooth" });
+    },
+    stop() { root.classList.add("scroll-locked"); },     // menu / order form open
+    start() { root.classList.remove("scroll-locked"); },
+  };
+}
 // phones: the browser bar sliding in/out resizes the window; don't recalculate every scroll
 // animation for that (it causes a jump mid-swipe). Real resizes and rotations still do.
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -64,30 +88,35 @@ function revealBothWays(el, show, hide) {
 }
 
 function initReveals() {
+  // each reveal keeps its own tweens, so hiding can stop them outright (a staggered tween's
+  // inner tweens aren't reached by gsap.killTweensOf, and would finish the reveal off screen)
+  const stop = (tws) => { tws.forEach((t) => t.kill()); tws.length = 0; };
+
   // Headings: lines slide up from a mask
   document.querySelectorAll("[data-reveal]").forEach((el) => {
-    const split = splitLines(el);
-    const hide = () => { gsap.killTweensOf(split.lines); gsap.set(split.lines, { yPercent: 100 }); };
+    const split = splitLines(el), tws = [];
+    const hide = () => { stop(tws); gsap.set(split.lines, { yPercent: 100 }); };
     hide();
-    revealBothWays(el, () => gsap.to(split.lines, { yPercent: 0, ...REVEAL }), hide);
+    revealBothWays(el, () => tws.push(gsap.to(split.lines, { yPercent: 0, ...REVEAL })), hide);
   });
 
   // Paragraphs: each line starts further down, so lines fan in
   document.querySelectorAll("[data-reveal-text]").forEach((el) => {
-    const split = splitLines(el);
-    const hide = () => { gsap.killTweensOf(split.lines); split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset })); };
+    const split = splitLines(el), tws = [];
+    const hide = () => { stop(tws); split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset })); };
     hide();
-    revealBothWays(el, () => gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 }), hide);
+    revealBothWays(el, () => tws.push(gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 })), hide);
   });
 
   // Media: drops in rotated and scaled from the top edge
   document.querySelectorAll("[data-reveal-media]").forEach((el) => {
-    const hide = () => { gsap.killTweensOf(el); gsap.set(el, { autoAlpha: 0, yPercent: 0, scale: 1, rotation: 0 }); };
+    const tws = [];
+    const hide = () => { stop(tws); gsap.set(el, { autoAlpha: 0, yPercent: 0, scale: 1, rotation: 0 }); };
     hide();
-    revealBothWays(el, () => {
-      gsap.fromTo(el, { yPercent: 20, scale: 0.6, rotation: 9, transformOrigin: "top center" }, { yPercent: 0, scale: 1, rotation: 0, ...MEDIA });
-      gsap.to(el, { autoAlpha: 1, ...MEDIA });
-    }, hide);
+    revealBothWays(el, () => tws.push(
+      gsap.fromTo(el, { yPercent: 20, scale: 0.6, rotation: 9, transformOrigin: "top center" }, { yPercent: 0, scale: 1, rotation: 0, ...MEDIA }),
+      gsap.to(el, { autoAlpha: 1, ...MEDIA }),
+    ), hide);
   });
 }
 
@@ -928,7 +957,7 @@ const PRODUCT_INFO = {
   "에이지이 365V2": [
     ["제품설명", "활기찬 일상의 기본은 에너지 대사, 매일 필요한 비타민 B1을 간편하게 챙기세요"],
     ["섭취방법", "1일 2회, 1회 2정을 물과 함께 섭취"],
-    ["용량", "800 mg × 120정 × 2개입 (192 g)"],
+    ["용량", "4 g × 30포 (120 g)"],
     ["주원료", "비타민B1"],
     ["부원료", "이노시톨, 대두배아추출물, 트립토판, 히스티딘 등"],
   ],
@@ -1280,6 +1309,7 @@ const DITHER_HERO = {
 const DITHER_FOOTER = {
   src: "assets/web/pyramid.jpg",
   dot: 1, palette: null, levels: 5, contrast: 1.05,
+  brightness: isMobile ? 1.12 : 1,   // phones: a touch brighter (baked in; a CSS filter costs every frame)
   focusY: 0.62,
 };
 
@@ -1301,7 +1331,7 @@ function createDither(container, canvas, opts) {
   const levels = pal ? pal.length - 1 : opts.levels - 1;
   const lut = new Uint8Array(256 * 64);          // precomputed: channel value × threshold -> output
   for (let v = 0; v < 256; v++) for (let t = 0; t < 64; t++) {
-    let x = v / 255;
+    let x = (v / 255) * (opts.brightness || 1);
     x = Math.min(1, Math.max(0, (x - 0.5) * opts.contrast + 0.5));
     const scaled = x * levels, base = Math.floor(scaled);
     const lv = Math.min(levels, base + (scaled - base > (t + 0.5) / 64 ? 1 : 0));

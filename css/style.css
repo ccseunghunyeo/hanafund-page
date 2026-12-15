@@ -72,6 +72,14 @@ html.lenis, html.lenis body { height: auto; }
 
 .image-cover { width: 100%; height: 100%; object-fit: cover; }
 .edge-fade { mask-image: linear-gradient(90deg, transparent, #000 var(--page-fade), #000 calc(100% - var(--page-fade)), transparent); }
+/* the map sits on black, so its soft edges are two black gradients on top: same look, but a mask
+   over a full-screen canvas that redraws while you scroll is re-rendered every frame on phones */
+.clients__map.edge-fade { mask-image: none; }
+.clients__map.edge-fade::before, .clients__map.edge-fade::after {
+  content: ""; position: absolute; top: 0; bottom: 0; z-index: 6; width: var(--page-fade); pointer-events: none;
+}
+.clients__map.edge-fade::before { left: 0; background: linear-gradient(90deg, #000, rgba(0,0,0,0)); }
+.clients__map.edge-fade::after { right: 0; background: linear-gradient(270deg, #000, rgba(0,0,0,0)); }
 
 /* =========================================================
    Layout helpers
@@ -612,7 +620,6 @@ body.is--ready .hero__company { transform: none; }
 @media (width <= 767px) {
   /* phones: a light fade only behind the text, so the pyramids stay visible */
   .footer__shade { background: linear-gradient(rgba(0,0,0,0) 72%, rgba(0,0,0,.5) 100%), linear-gradient(rgba(0,0,0,.62) 0%, rgba(0,0,0,.32) 34%, rgba(0,0,0,0) 56%); }
-  .footer__bg { filter: brightness(1.12); }
   .footer__wrapper, .footer__countdown { text-shadow: 0 1px 8px rgba(0,0,0,.45); }
   .footer__logo { text-shadow: none; }
 }
@@ -887,3 +894,6 @@ body.is--ready .hero__company { transform: none; }
   .order__form, .order__done { padding: 1rem 1rem 1.5rem; }
   .order__title { font-size: 1.5rem; }
 }
+
+/* ---- phones/tablets: native scrolling (see nativeScroll in js/main.js) ---- */
+html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or order form open */
