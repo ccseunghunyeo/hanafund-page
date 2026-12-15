@@ -1328,7 +1328,7 @@ function initMenu() {
 //             or a list of colours dark → light, e.g. ["#000000", "#123a43", "#3aa3b8", "#9ff0ff"]
 //   focusY    which part of the photo stays in view when it is cropped (0 top, 1 bottom)
 const DITHER_HERO = {
-  src: "assets/web/hero.jpg",
+  src: isMobile ? "assets/web/hero-m.jpg" : "assets/web/hero.jpg",   // same files as the CSS poster
   dot: 1, palette: null, levels: 5, contrast: 1.0,
   fit: "width",             // whole poster width always visible, anchored to the bottom
   fill: "#69aed5",          // fallback sky colour; normally read from the poster's top edge
@@ -1572,6 +1572,15 @@ function initCountdown() {
 }
 
 /* ---------- Boot ---------- */
+// the map's terrain data is large: fetch it alongside, so the hero and the rest start without it
+const demReady = new Promise((resolve) => {
+  if (window.EGYPT_DEM) return resolve();
+  const s = document.createElement("script");
+  s.src = "js/egypt-dem.js";
+  s.onload = s.onerror = resolve;
+  document.head.appendChild(s);
+});
+
 // the hero must never sit blank: draw it and show the nav immediately, and build the
 // products and countdown now so the page has its full height from the start;
 // only the text animations (which measure lines) wait for the web fonts below
@@ -1608,6 +1617,7 @@ fontsReady.then(async () => {
     } while (document.fonts.status !== "loaded" && performance.now() < until);
   };
   await settle();
+  await demReady;
   heroScroll();
   await settle();          // the map labels just added may pull in more font files
   initReveals();

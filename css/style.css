@@ -152,7 +152,15 @@ html.lenis, html.lenis body { height: auto; }
   padding: 1.25rem calc(var(--page-gutter) + 1.25rem);
   /* the plain poster shows as soon as it downloads (no JS needed), placed exactly like the
      dither canvas: full width, bottom-anchored; the dithered version then fades in on top */
-  background: #69aed5 url("../assets/web/hero.jpg") no-repeat center bottom / 100% auto;
+  /* under it, a 40px copy of the poster inlined here, so the very first frame already shows the
+     poster (blurred) instead of a flat blue screen while the photo downloads */
+  --hero-tiny: url("data:image/jpeg;base64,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");
+  background: url("../assets/web/hero.jpg") no-repeat center bottom / 100% auto,
+              var(--hero-tiny) no-repeat center bottom / 100% auto, #69aed5;
+}
+/* phones: a smaller copy of the poster (800px wide, half the download) */
+@media (width <= 767px) {
+  .hero { background-image: url("../assets/web/hero-m.jpg"), var(--hero-tiny); }
 }
 /* wide screens: the canvas grows the poster to the hero's full height (1320x921 image) */
 @media (min-aspect-ratio: 5/4) {

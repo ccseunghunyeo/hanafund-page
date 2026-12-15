@@ -72,7 +72,8 @@
   <!-- Pretendard: Korean companion to Inter -->
   <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
   <!-- start the hero photo download right away, before scripts and fonts -->
-  <link rel="preload" href="assets/web/hero.jpg" as="image" fetchpriority="high" />
+  <link rel="preload" href="assets/web/hero.jpg" as="image" fetchpriority="high" media="(min-width: 768px)" />
+  <link rel="preload" href="assets/web/hero-m.jpg" as="image" fetchpriority="high" media="(max-width: 767px)" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -316,7 +317,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.min.js"></script>
-  <script src="js/egypt-dem.js"></script>
+  <!-- js/egypt-dem.js (the map's terrain, ~490 KB) is loaded by main.js, so the hero doesn't wait for it -->
   <script src="js/main.js"></script>
 </body>
 </html>
