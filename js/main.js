@@ -925,7 +925,7 @@ const PRODUCT_INFO = {
     ["주원료", "MCT올리고펙틴분말, 찹쌀현미, 밀싹, 보리새싹, 퉁퉁마디(함초), 클로렐라, 스피루리나, 뽕잎, 브로콜리, 감초 등"],
     // ["부원료", "…"],   (to add once known)
   ],
-  "에이지이 365V3": [
+  "에이지이 365V2": [
     ["제품설명", "활기찬 일상의 기본은 에너지 대사, 매일 필요한 비타민 B1을 간편하게 챙기세요"],
     ["섭취방법", "1일 2회, 1회 2정을 물과 함께 섭취"],
     ["용량", "800 mg × 120정 × 2개입 (192 g)"],
@@ -980,10 +980,10 @@ const PRODUCTS = [
   },
   {
     name: "3종 세트",
-    parts: ["메타 밸런스", "헤비톡클로로필", "에이지이 365V3"],
+    parts: ["메타 밸런스", "헤비톡클로로필", "에이지이 365V2"],
     badge: "특가",
     category: "영양제",
-    desc: "메타 밸런스 + 헤비톡클로로필 + 에이지이 365V3",
+    desc: "메타 밸런스 + 헤비톡클로로필 + 에이지이 365V2",
     price: "50,000원",
     order: ["set3"],
     images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"],
@@ -999,7 +999,7 @@ const ORDER_OPTIONS = [
   { id: "isup-1", name: "아이에스업 소식 · 낱개", price: 20000 },
   { id: "isup-2", name: "아이에스업 소식 · 2개 세트", price: 30000 },
   { id: "set2", name: "2종 세트 (헤비톡클로로필 + 메타 밸런스)", price: 30000 },
-  { id: "set3", name: "3종 세트 (메타 밸런스 + 헤비톡클로로필 + 에이지이 365V3)", price: 50000 },
+  { id: "set3", name: "3종 세트 (메타 밸런스 + 헤비톡클로로필 + 에이지이 365V2)", price: 50000 },
   { id: "onion", name: "양파 장아찌", price: 6000 },
 ];
 const won = (n) => n.toLocaleString("ko-KR") + "원";
