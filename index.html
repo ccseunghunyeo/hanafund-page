@@ -9,6 +9,37 @@
     // headings that animate in stay hidden until main.js has split them into lines, so they
     // don't show, vanish and then slide in; never hidden for more than 8s if a script fails
     document.documentElement.classList.add("reveal-pending");
+    // In-app browsers (KakaoTalk, Instagram, Facebook, Naver, Line…) show the page in a web view
+    // that grows and shrinks as the app's bars hide while you scroll; there the screen-height unit
+    // (lvh) follows it, so every section resized mid-scroll and the page jumped. In those, and
+    // wherever lvh isn't steadier than the visible height, --vh is fixed in pixels instead,
+    // and only measured again when the width changes (rotation).
+    (function () {
+      var root = document.documentElement;
+      if (!matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+      var inApp = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(|Line\/|DaumApps|Snapchat|Threads|wv\)/i.test(navigator.userAgent);
+      var probe = function (unit) {
+        var d = document.createElement("div");
+        d.style.cssText = "position:absolute;visibility:hidden;height:100" + unit;
+        root.appendChild(d);
+        var h = d.getBoundingClientRect().height;
+        root.removeChild(d);
+        return h;
+      };
+      var large = probe("lvh"), small = probe("svh");
+      if (!inApp && large > small + 1) return;          // Safari & co.: lvh is already steady
+      var width = innerWidth;
+      var lock = function () {
+        var h = Math.max(innerHeight, root.clientHeight, large || 0);
+        root.style.setProperty("--vh", (h / 100).toFixed(3) + "px");
+        root.classList.add("vh-locked");
+      };
+      lock();
+      addEventListener("resize", function () {
+        if (innerWidth === width) return;               // only the bars moved: keep the height
+        width = innerWidth; large = probe("lvh"); lock();
+      });
+    })();
     setTimeout(function () { document.documentElement.classList.remove("reveal-pending"); }, 8000);
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />

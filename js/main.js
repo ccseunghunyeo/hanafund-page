@@ -801,6 +801,10 @@ function heroScroll() {
   // page by a frame, which shows most when swiping back up. Elsewhere (and on older phones) GSAP.
   if (!matchMedia("(hover: hover)").matches && CSS.supports("animation-timeline: view()")) {
     document.documentElement.classList.add("css-scroll");
+  } else if (touchDevice) {
+    // older phones (iOS 18 and before) can't run those in CSS: no moves tied to the finger at
+    // all here (from script they lag a frame and shake); only the dimming, which can't shake
+    gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { trigger: clients, start: "top bottom", end: "top top", scrub: true } });
   } else {
     // scrub: true = tied straight to the (already smoothed) scroll, so nothing trails behind
     const st = { trigger: clients, start: "top bottom", end: "top top", scrub: true };
@@ -851,9 +855,25 @@ function heroScroll() {
       },
     },
   });
-  if (!cssTitle) tl
+  if (!cssTitle && !touchDevice) tl
     .to(split.lines, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
     .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1);
+  // older phones: the title plays in and out on its own clock at the same scroll points, so
+  // it never fights the finger (a timed move on a scrolling page stays smooth)
+  if (!cssTitle && touchDevice) {
+    const play = (vars) => gsap.to(split.lines, { duration: 0.9, ease: "power3.out", overwrite: true, ...vars });
+    const titleIn = () => play({ yPercent: 0, opacity: 1, stagger: 0.08 });
+    ScrollTrigger.create({
+      trigger: clients, start: "top 70%",
+      onEnter: titleIn,
+      onLeaveBack: () => play({ yPercent: 100, opacity: 1, duration: 0.4, ease: "power2.in" }),
+    });
+    ScrollTrigger.create({
+      trigger: clients, start: "top -15%",
+      onEnter: () => play({ yPercent: -120, opacity: 0, duration: 0.7, ease: "power2.in", stagger: 0.06 }),
+      onLeaveBack: titleIn,
+    });
+  }
   tl
     .to("#egypt-map", { opacity: 1, duration: 0.6 }, 1.1)
     .to(".map__hint", { opacity: 0, duration: 0.3 }, INTRO + 0.2)
