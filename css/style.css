@@ -897,3 +897,28 @@ body.is--ready .hero__company { transform: none; }
 
 /* ---- phones/tablets: native scrolling (see nativeScroll in js/main.js) ---- */
 html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or order form open */
+
+/* ---- phones: smooth, steady text while scrolling ---- */
+/* headings that animate in wait, hidden, until main.js has split them (no show → vanish → slide in) */
+.reveal-pending :is([data-reveal], [data-reveal-text], [data-reveal-media]) { visibility: hidden; }
+/* map labels are moved with transforms from js/main.js (apply) */
+.marker, .sea-label { left: 0; top: 0; }
+/* the dark section's title, run by the browser in step with the finger (class set in heroScroll).
+   Scroll distances match the GSAP timeline used elsewhere: from the section's top at the screen's
+   bottom, line i rises in over 0.1i–0.8+0.1i screens and leaves over 1.1+0.08i–1.6+0.08i screens */
+@supports (animation-timeline: view()) {
+  .css-scroll .clients { view-timeline: --clients block; }
+  .css-scroll .clients__title .line {
+    --i: 0;
+    translate: 0 100%;
+    animation: clients-title-in linear both, clients-title-out linear forwards;
+    animation-timeline: --clients, --clients;
+    animation-range:
+      cover calc(var(--vh) * 10 * var(--i)) cover calc(var(--vh) * (80 + 10 * var(--i))),
+      cover calc(var(--vh) * (110 + 8 * var(--i))) cover calc(var(--vh) * (160 + 8 * var(--i)));
+  }
+}
+@keyframes clients-title-in { from { translate: 0 100%; } to { translate: 0 0; } }
+@keyframes clients-title-out { from { translate: 0 0; opacity: 1; } to { translate: 0 -120%; opacity: 0; } }
+/* no rubber-band bounce at the top and bottom of the page on touch screens */
+@media (hover: none) { html, body { overscroll-behavior-y: none; } }

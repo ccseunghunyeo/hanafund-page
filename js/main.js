@@ -79,12 +79,15 @@ const splitLines = (el) =>
 /* ---------- Scroll reveals ---------- */
 // Plays `show` whenever el comes into view, from below or from above, and puts it back with
 // `hide` once it is completely off screen, so it plays again whichever way you scroll.
+// The reset waits until el is a quarter screen past the edge: on iPhone the browser bar slides
+// away while scrolling, so the visible screen is taller than the one ScrollTrigger measured, and
+// a reset right at the edge made headings vanish while still on screen.
 function revealBothWays(el, show, hide) {
   let shown = false;
   const on = () => { if (!shown) { shown = true; show(); } };
   const off = () => { if (shown) { shown = false; hide(); } };
-  ScrollTrigger.create({ trigger: el, start: "top 88%", end: "bottom 12%", onEnter: on, onEnterBack: on });
-  ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onLeave: off, onLeaveBack: off });
+  ScrollTrigger.create({ trigger: el, start: "top 92%", end: "bottom 8%", onEnter: on, onEnterBack: on });
+  ScrollTrigger.create({ trigger: el, start: "top 125%", end: "bottom -25%", onLeave: off, onLeaveBack: off });
 }
 
 function initReveals() {
@@ -118,6 +121,8 @@ function initReveals() {
       gsap.to(el, { autoAlpha: 1, ...MEDIA }),
     ), hide);
   });
+  // everything is split and set to its start position: the headings may show now
+  document.documentElement.classList.remove("reveal-pending");
 }
 
 /* ---------- Hero intro ---------- */
@@ -555,10 +560,10 @@ function initMap() {
     if (!paths) return;
     render();
     const tx = W / 2 - cam.x * cam.z, ty = H / 2 - cam.y * cam.z;
+    // moved with a transform (left/top would re-lay out the page on every frame of a zoom)
     const place = (el, lon, lat) => {
       const [x, y] = proj(lon, lat);
-      el.style.left = tx + x * cam.z + "px";
-      el.style.top = ty + y * cam.z + "px";
+      el.style.transform = `translate3d(${tx + x * cam.z}px,${ty + y * cam.z}px,0)`;
     };
     CITIES.forEach((c, i) => place(markers[i], c.lon, c.lat));
     SEAS.forEach((s, i) => place(seaEls[i], s.lon, s.lat));
@@ -826,10 +831,15 @@ function heroScroll() {
 
   const title = document.querySelector(".clients__title");
   const split = splitLines(title);
-  gsap.set(split.lines, { yPercent: 100 });
+  // phones: the title's lines move in CSS, run by the browser in step with the finger (see
+  // .css-scroll .clients__title in style.css); from script they trail the page by a frame and
+  // shake while the section slides up. Each line gets its number for its stagger.
+  const cssTitle = document.documentElement.classList.contains("css-scroll");
+  if (cssTitle) split.lines.forEach((l, i) => l.style.setProperty("--i", i));
+  else gsap.set(split.lines, { yPercent: 100 });
   gsap.set("#egypt-map", { opacity: 0.35 });
 
-  gsap.timeline({
+  const tl = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
       trigger: clients, start: "top bottom", end: "bottom bottom", scrub: true,
@@ -840,9 +850,11 @@ function heroScroll() {
         map.focus(idx);
       },
     },
-  })
+  });
+  if (!cssTitle) tl
     .to(split.lines, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
-    .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1)
+    .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1);
+  tl
     .to("#egypt-map", { opacity: 1, duration: 0.6 }, 1.1)
     .to(".map__hint", { opacity: 0, duration: 0.3 }, INTRO + 0.2)
     .to({}, { duration: 0.01 }, total - 0.01);
@@ -1304,7 +1316,8 @@ const DITHER_HERO = {
   // gentle motion, drawn off the main thread so scrolling stays smooth:
   //   fps     how often the dots change          shimmer  heat-haze sway near the ground, in dots
   //   glow    strength of the soft light bands drifting across the poster (0 = off)
-  live: { fps: 14, shimmer: 1.4, glow: 16 },
+  // phones: off. On a small screen the flickering dots read as TV static, and it keeps the phone busy
+  live: touchDevice ? null : { fps: 14, shimmer: 1.4, glow: 16 },
 };
 const DITHER_FOOTER = {
   src: "assets/web/pyramid.jpg",

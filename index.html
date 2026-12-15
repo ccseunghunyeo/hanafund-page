@@ -6,6 +6,10 @@
     // the page sizes itself with scripts, so a restored scroll position lands in the wrong
     // place on reload; always start from the top (links like #shop still work, see main.js)
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    // headings that animate in stay hidden until main.js has split them into lines, so they
+    // don't show, vanish and then slide in; never hidden for more than 8s if a script fails
+    document.documentElement.classList.add("reveal-pending");
+    setTimeout(function () { document.documentElement.classList.remove("reveal-pending"); }, 8000);
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2027 UCM · 이집트 비전트립</title>
