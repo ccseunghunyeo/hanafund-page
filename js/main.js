@@ -13,10 +13,19 @@ const TEXT   = { duration: 1.0, stagger: 0.08,  ease: "power3.out", offset: 25 }
 const MEDIA  = { duration: 1.2, ease: "power3.out" };                         // images
 
 /* ---------- Smooth scroll ---------- */
+// Phones/tablets: Lenis also drives finger scrolling (syncTouch). Left to the browser, iPhone Safari
+// moves the page on its own thread while the scroll effects follow a step behind, and its address
+// bar slides in and out mid-swipe: that read as stutter, jumps and lag. Driven here, the page and
+// every effect move together in the same frame, up and down.
+const touchDevice = matchMedia("(hover: none) and (pointer: coarse)").matches;
 const lenis = new Lenis({
   lerp: 0.12,              // still smooth, but follows the wheel closely (no drift when reversing)
   wheelMultiplier: 1,
   smoothWheel: true,
+  syncTouch: touchDevice,
+  syncTouchLerp: 0.1,      // glide after the finger lifts (higher = stops sooner)
+  touchInertiaMultiplier: 28,
+  allowNestedScroll: true, // the order form and other inner scroll areas scroll on their own
   anchors: true,
 });
 // phones: the browser bar sliding in/out resizes the window; don't recalculate every scroll
@@ -42,32 +51,43 @@ document.querySelectorAll("[data-text-roll]").forEach((el) => {
 const splitLines = (el) =>
   new SplitText(el, { type: "lines", mask: "lines", linesClass: "line", maskClass: "line-mask" }); // gsap adds the mask wrapper
 
-const onEnter = (el, fn, start = "top 88%") =>
-  ScrollTrigger.create({ trigger: el, start, once: true, onEnter: fn });
 
 /* ---------- Scroll reveals ---------- */
+// Plays `show` whenever el comes into view, from below or from above, and puts it back with
+// `hide` once it is completely off screen, so it plays again whichever way you scroll.
+function revealBothWays(el, show, hide) {
+  let shown = false;
+  const on = () => { if (!shown) { shown = true; show(); } };
+  const off = () => { if (shown) { shown = false; hide(); } };
+  ScrollTrigger.create({ trigger: el, start: "top 88%", end: "bottom 12%", onEnter: on, onEnterBack: on });
+  ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onLeave: off, onLeaveBack: off });
+}
+
 function initReveals() {
   // Headings: lines slide up from a mask
   document.querySelectorAll("[data-reveal]").forEach((el) => {
     const split = splitLines(el);
-    gsap.set(split.lines, { yPercent: 100 });
-    onEnter(el, () => gsap.to(split.lines, { yPercent: 0, ...REVEAL }));
+    const hide = () => { gsap.killTweensOf(split.lines); gsap.set(split.lines, { yPercent: 100 }); };
+    hide();
+    revealBothWays(el, () => gsap.to(split.lines, { yPercent: 0, ...REVEAL }), hide);
   });
 
   // Paragraphs: each line starts further down, so lines fan in
   document.querySelectorAll("[data-reveal-text]").forEach((el) => {
     const split = splitLines(el);
-    split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset }));
-    onEnter(el, () => gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 }));
+    const hide = () => { gsap.killTweensOf(split.lines); split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset })); };
+    hide();
+    revealBothWays(el, () => gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 }), hide);
   });
 
   // Media: drops in rotated and scaled from the top edge
   document.querySelectorAll("[data-reveal-media]").forEach((el) => {
-    gsap.set(el, { autoAlpha: 0 });
-    onEnter(el, () => {
-      gsap.from(el, { yPercent: 20, scale: 0.6, rotation: 9, transformOrigin: "top center", ...MEDIA });
+    const hide = () => { gsap.killTweensOf(el); gsap.set(el, { autoAlpha: 0, yPercent: 0, scale: 1, rotation: 0 }); };
+    hide();
+    revealBothWays(el, () => {
+      gsap.fromTo(el, { yPercent: 20, scale: 0.6, rotation: 9, transformOrigin: "top center" }, { yPercent: 0, scale: 1, rotation: 0, ...MEDIA });
       gsap.to(el, { autoAlpha: 1, ...MEDIA });
-    });
+    }, hide);
   });
 }
 
@@ -137,6 +157,19 @@ function initMap() {
   const nameEl = banner.querySelector(".map__name-text");
   const indexEl = banner.querySelector(".map__index");
   const metaEl = banner.querySelector(".map__meta");
+  // card text for stop i; text is only replaced when it differs (a change means a fresh layout)
+  const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  function fillCard(i) {
+    const c = STOPS[i], n = String(i + 1).padStart(2, "0");
+    setText(nameEl, c.name);
+    setText(indexEl, n);
+    setText(metaEl, `방문지 ${n} / ${String(STOPS.length).padStart(2, "0")} · 북위 ${c.lat.toFixed(2)}° 동경 ${c.lon.toFixed(2)}°`);
+  }
+  // lay out every stop's card once while the page loads (the card is still invisible), so the first
+  // time the trip reaches a city its Korean text is ready and the scroll doesn't stall on it
+  STOPS.forEach((_, i) => { fillCard(i); void banner.offsetHeight; });
+  fillCard(0);
+  gsap.set(banner.querySelectorAll(".map__name, .map__meta"), { yPercent: 0, opacity: 1 });
 
   const ZOOM = 2.6;          // how close the camera gets to a city
   const cam = { x: 0, y: 0, z: 1 };
@@ -517,12 +550,7 @@ function initMap() {
       gsap.to(banner, { opacity: 0, y: 16, duration: 0.4, ease: "power2.out", overwrite: true });
       return;
     }
-    const c = STOPS[i];
-    const fill = () => {
-      nameEl.textContent = c.name;
-      indexEl.textContent = String(i + 1).padStart(2, "0");
-      metaEl.textContent = `방문지 ${String(i + 1).padStart(2, "0")} / ${String(STOPS.length).padStart(2, "0")} · 북위 ${c.lat.toFixed(2)}° 동경 ${c.lon.toFixed(2)}°`;
-    };
+    const fill = () => fillCard(i);
     const parts = banner.querySelectorAll(".map__name, .map__meta");
     if (first) {
       fill();

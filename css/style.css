@@ -346,7 +346,9 @@ body.is--ready .hero__company { transform: none; }
 }
 @media (width <= 767px) {
   .map__banner { left: 1rem; right: 1rem; bottom: 1rem; width: auto; max-width: none; padding: 1rem; border-radius: .3125rem; }
-  .marker:not(.is--active) .marker__label { display: none; }
+  /* inactive labels: hidden but still laid out (and out of the tap area), so showing one when the
+     trip reaches its city costs no page relayout mid-scroll */
+  .marker:not(.is--active) .marker__label { visibility: hidden; position: absolute; left: 100%; }
 }
 
 /* =========================================================
