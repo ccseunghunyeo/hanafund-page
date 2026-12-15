@@ -788,6 +788,9 @@ function initAboutLines(map) {
 }
 
 /* ---------- Hero ↔ dark section transition ---------- */
+// how scroll-tied animations follow the page: straight on computers (Lenis already smooths the
+// wheel), eased over 0.35s on touch screens so they glide instead of stepping a frame behind
+const SCRUB = touchDevice ? 0.35 : true;
 function heroScroll() {
   const hero = document.querySelector(".hero");
   const clients = document.querySelector(".clients");
@@ -801,13 +804,12 @@ function heroScroll() {
   // page by a frame, which shows most when swiping back up. Elsewhere (and on older phones) GSAP.
   if (!matchMedia("(hover: hover)").matches && CSS.supports("animation-timeline: view()")) {
     document.documentElement.classList.add("css-scroll");
-  } else if (touchDevice) {
-    // older phones (iOS 18 and before) can't run those in CSS: no moves tied to the finger at
-    // all here (from script they lag a frame and shake); only the dimming, which can't shake
-    gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { trigger: clients, start: "top bottom", end: "top top", scrub: true } });
   } else {
-    // scrub: true = tied straight to the (already smoothed) scroll, so nothing trails behind
-    const st = { trigger: clients, start: "top bottom", end: "top top", scrub: true };
+    // Computers: scrub true = tied straight to the (already smoothed) wheel scroll.
+    // Phones without CSS scroll timelines (iOS 18 and before, some in-app browsers): the same
+    // moves, eased over SCRUB seconds. Tied straight to the finger they arrive a frame late and
+    // stutter; eased, they glide after the page instead.
+    const st = { trigger: clients, start: "top bottom", end: "top top", scrub: SCRUB };
     // hero content sinks while the black section slides over it, and dims
     gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
     // parallax in whole pixels only, so the dither dots stay even while scrolling
@@ -846,7 +848,7 @@ function heroScroll() {
   const tl = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
-      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: true,
+      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: SCRUB,
       onUpdate: (self) => {
         const vh = self.progress * total;            // scrolled, in viewport heights
         const s = vh - INTRO;
@@ -855,25 +857,9 @@ function heroScroll() {
       },
     },
   });
-  if (!cssTitle && !touchDevice) tl
+  if (!cssTitle) tl
     .to(split.lines, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
     .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1);
-  // older phones: the title plays in and out on its own clock at the same scroll points, so
-  // it never fights the finger (a timed move on a scrolling page stays smooth)
-  if (!cssTitle && touchDevice) {
-    const play = (vars) => gsap.to(split.lines, { duration: 0.9, ease: "power3.out", overwrite: true, ...vars });
-    const titleIn = () => play({ yPercent: 0, opacity: 1, stagger: 0.08 });
-    ScrollTrigger.create({
-      trigger: clients, start: "top 70%",
-      onEnter: titleIn,
-      onLeaveBack: () => play({ yPercent: 100, opacity: 1, duration: 0.4, ease: "power2.in" }),
-    });
-    ScrollTrigger.create({
-      trigger: clients, start: "top -15%",
-      onEnter: () => play({ yPercent: -120, opacity: 0, duration: 0.7, ease: "power2.in", stagger: 0.06 }),
-      onLeaveBack: titleIn,
-    });
-  }
   tl
     .to("#egypt-map", { opacity: 1, duration: 0.6 }, 1.1)
     .to(".map__hint", { opacity: 0, duration: 0.3 }, INTRO + 0.2)
@@ -1336,8 +1322,7 @@ const DITHER_HERO = {
   // gentle motion, drawn off the main thread so scrolling stays smooth:
   //   fps     how often the dots change          shimmer  heat-haze sway near the ground, in dots
   //   glow    strength of the soft light bands drifting across the poster (0 = off)
-  // phones: off. On a small screen the flickering dots read as TV static, and it keeps the phone busy
-  live: touchDevice ? null : { fps: 14, shimmer: 1.4, glow: 16 },
+  live: { fps: 14, shimmer: 1.4, glow: 16 },
 };
 const DITHER_FOOTER = {
   src: "assets/web/pyramid.jpg",
