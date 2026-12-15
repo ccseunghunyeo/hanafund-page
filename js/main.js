@@ -8,9 +8,10 @@ const isMobile = matchMedia("(width <= 767px)").matches;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- Motion settings (tweak here) ---------- */
-const REVEAL = { duration: 1.2, stagger: 0.035, ease: "power3.out" };       // headings
-const TEXT   = { duration: 1.0, stagger: 0.08,  ease: "power3.out", offset: 25 }; // paragraphs
-const MEDIA  = { duration: 1.2, ease: "power3.out" };                         // images
+// phones get slightly quicker ones: a section passes under the thumb faster than under a wheel
+const REVEAL = { duration: isMobile ? 0.95 : 1.2, stagger: 0.035, ease: "power3.out" };       // headings
+const TEXT   = { duration: isMobile ? 0.85 : 1.0, stagger: isMobile ? 0.06 : 0.08, ease: "power3.out", offset: 25, delay: isMobile ? 0.12 : 0.3 }; // paragraphs
+const MEDIA  = { duration: isMobile ? 0.95 : 1.2, ease: "power3.out" };                         // images
 
 /* ---------- Smooth scroll ---------- */
 // Computers: Lenis smooths the mouse wheel / trackpad.
@@ -72,9 +73,19 @@ document.querySelectorAll("[data-text-roll]").forEach((el) => {
 });
 
 /* ---------- Helpers ---------- */
-const splitLines = (el) =>
-  new SplitText(el, { type: "lines", mask: "lines", linesClass: "line", maskClass: "line-mask" }); // gsap adds the mask wrapper
+// Splits el into lines, each inside a mask (gsap adds the wrapper). Nothing waits for the web
+// fonts: with autoSplit the lines are made again by themselves when a font arrives or the width
+// changes, and onSplit(split) runs each time, so set the lines' starting state in there.
+const splitLines = (el, onSplit) =>
+  new SplitText(el, { type: "lines", mask: "lines", linesClass: "line", maskClass: "line-mask", autoSplit: true, onSplit });
 
+// Re-measure the scroll animations. On touch screens this waits until the page has stopped
+// moving: measuring in the middle of a swipe cuts the swipe's momentum short.
+let refreshTimer = 0;
+function refreshScroll(delay = 0) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => ScrollTrigger.refresh(touchDevice), delay);
+}
 
 /* ---------- Scroll reveals ---------- */
 // Plays `show` whenever el comes into view, from below or from above, and puts it back with
@@ -95,21 +106,26 @@ function initReveals() {
   // inner tweens aren't reached by gsap.killTweensOf, and would finish the reveal off screen)
   const stop = (tws) => { tws.forEach((t) => t.kill()); tws.length = 0; };
 
-  // Headings: lines slide up from a mask
-  document.querySelectorAll("[data-reveal]").forEach((el) => {
-    const split = splitLines(el), tws = [];
-    const hide = () => { stop(tws); gsap.set(split.lines, { yPercent: 100 }); };
-    hide();
-    revealBothWays(el, () => tws.push(gsap.to(split.lines, { yPercent: 0, ...REVEAL })), hide);
+  // Lines of text: `from` puts fresh lines at their start, `to` plays them in
+  const lines = (selector, from, to) => document.querySelectorAll(selector).forEach((el) => {
+    const tws = [];
+    let shown = false;
+    // also runs when the lines are re-made (a font arrived): shown text simply stays in place
+    const split = splitLines(el, (self) => { stop(tws); if (!shown) from(self.lines); });
+    revealBothWays(el,
+      () => { shown = true; tws.push(to(split.lines)); },
+      () => { shown = false; stop(tws); from(split.lines); });
   });
 
+  // Headings: lines slide up from a mask
+  lines("[data-reveal]",
+    (ls) => gsap.set(ls, { yPercent: 100 }),
+    (ls) => gsap.to(ls, { yPercent: 0, ...REVEAL }));
+
   // Paragraphs: each line starts further down, so lines fan in
-  document.querySelectorAll("[data-reveal-text]").forEach((el) => {
-    const split = splitLines(el), tws = [];
-    const hide = () => { stop(tws); split.lines.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset })); };
-    hide();
-    revealBothWays(el, () => tws.push(gsap.to(split.lines, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: 0.3 })), hide);
-  });
+  lines("[data-reveal-text]",
+    (ls) => ls.forEach((l, i) => gsap.set(l, { yPercent: 100 + i * TEXT.offset })),
+    (ls) => gsap.to(ls, { yPercent: 0, duration: TEXT.duration, stagger: TEXT.stagger, ease: TEXT.ease, delay: TEXT.delay }));
 
   // Media: drops in rotated and scaled from the top edge
   document.querySelectorAll("[data-reveal-media]").forEach((el) => {
@@ -615,7 +631,6 @@ function initMap() {
 function initPrayer() {
   const items = [...document.querySelectorAll(".prayer__item")];
   if (!items.length) return;
-  let refreshTimer = 0;
   const set = (item, open) => {
     item.classList.toggle("is--open", open);
     item.querySelector(".prayer__q").setAttribute("aria-expanded", String(open));
@@ -630,8 +645,7 @@ function initPrayer() {
     // the page below moves when a panel opens or closes: re-measure once it settles
     item.querySelector(".prayer__panel").addEventListener("transitionend", (e) => {
       if (e.propertyName !== "grid-template-rows") return;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 50);
+      refreshScroll(50);
     });
   });
 }
@@ -826,41 +840,61 @@ function heroScroll() {
   //   1 – 1.7   title leaves, map brightens
   //   1.7 – …   one STEP per city, then a short hold
   const STEP = 0.7, INTRO = 1.7, HOLD = 0.4;
-  const map = initMap();
-  // background behind the about heading: "squares" (scattered squares that assemble into a grid
-  // as you scroll in) or "lines" (faint drifting contour lines)
-  if (ABOUT_BG === "lines") initAboutLines(map); else initAboutSquares();
   const wrap = document.querySelector(".clients__content-wrap");
   const total = INTRO + STOPS.length * STEP + HOLD;
   // section height = wrap height (wrap overlaps the sticky title by 100vh)
   wrap.style.height = `calc(var(--vh) * ${total * 100})`;
 
+  // The map is drawn once its terrain file is in (see demReady); everything else here starts now.
+  let map = null, stop = -1;                         // stop: the city the scroll is at (-1 = overview)
+  demReady.then(() => {
+    if (!window.EGYPT_DEM) return;                   // the file failed to load: the title and cards still work
+    const build = () => {
+      map = initMap();
+      map.focus(stop);
+      // background behind the about heading: "squares" (scattered squares that assemble into a
+      // grid as you scroll in) or "lines" (faint drifting contour lines of the same map)
+      if (ABOUT_BG === "lines") initAboutLines(map);
+    };
+    // preparing the terrain takes a moment of the phone's attention: do it in a quiet gap
+    window.requestIdleCallback ? requestIdleCallback(build, { timeout: 1200 }) : setTimeout(build, 60);
+  });
+  if (ABOUT_BG !== "lines") initAboutSquares();
+
   const title = document.querySelector(".clients__title");
-  const split = splitLines(title);
   // phones: the title's lines move in CSS, run by the browser in step with the finger (see
-  // .css-scroll .clients__title in style.css); from script they trail the page by a frame and
-  // shake while the section slides up. Each line gets its number for its stagger.
+  // .css-scroll .clients__title in style.css). Each line gets its number for its stagger.
+  // Elsewhere a GSAP timeline tied to the scroll moves them; it is built again whenever the
+  // lines are re-made (a font arrived, the width changed).
   const cssTitle = document.documentElement.classList.contains("css-scroll");
-  if (cssTitle) split.lines.forEach((l, i) => l.style.setProperty("--i", i));
-  else gsap.set(split.lines, { yPercent: 100 });
+  const range = { trigger: clients, start: "top bottom", end: "bottom bottom", scrub: SCRUB };
+  let titleTl = null;
+  splitLines(title, (self) => {
+    if (cssTitle) { self.lines.forEach((l, i) => l.style.setProperty("--i", i)); return; }
+    if (titleTl) titleTl.kill();
+    titleTl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { ...range } })
+      .fromTo(self.lines, { yPercent: 100 }, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
+      .to(self.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1)
+      .to({}, { duration: 0.01 }, total - 0.01);
+    // fresh lines must not flash at their start: put them straight where the scroll is
+    const st = titleTl.scrollTrigger;
+    st.refresh();
+    titleTl.progress(st.progress);
+  });
   gsap.set("#egypt-map", { opacity: 0.35 });
 
-  const tl = gsap.timeline({
+  gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
-      trigger: clients, start: "top bottom", end: "bottom bottom", scrub: SCRUB,
+      ...range,
       onUpdate: (self) => {
         const vh = self.progress * total;            // scrolled, in viewport heights
         const s = vh - INTRO;
-        const idx = s < 0 ? -1 : Math.min(STOPS.length - 1, Math.floor(s / STEP));
-        map.focus(idx);
+        stop = s < 0 ? -1 : Math.min(STOPS.length - 1, Math.floor(s / STEP));
+        if (map) map.focus(stop);
       },
     },
-  });
-  if (!cssTitle) tl
-    .to(split.lines, { yPercent: 0, duration: 0.8, stagger: 0.1 }, 0)
-    .to(split.lines, { yPercent: -120, opacity: 0, duration: 0.5, stagger: 0.08 }, 1.1);
-  tl
+  })
     .to("#egypt-map", { opacity: 1, duration: 0.6 }, 1.1)
     .to(".map__hint", { opacity: 0, duration: 0.3 }, INTRO + 0.2)
     .to({}, { duration: 0.01 }, total - 0.01);
@@ -1279,7 +1313,7 @@ function initShop() {
     const list = i === 0 ? PRODUCTS : PRODUCTS.filter((p) => p.category === cats[i]);
     track.replaceChildren(...(list.length ? list.map(card) : [el("p", "shop__empty", "상품 준비 중입니다.")]));
     track.classList.remove("is--entering"); void track.offsetWidth; track.classList.add("is--entering");
-    if (window.ScrollTrigger) ScrollTrigger.refresh();
+    if (window.ScrollTrigger) refreshScroll();
   }
 
   select(0);
@@ -1325,7 +1359,7 @@ const DITHER_HERO = {
   live: { fps: 14, shimmer: 1.4, glow: 16 },
 };
 const DITHER_FOOTER = {
-  src: "assets/web/pyramid.jpg",
+  src: isMobile ? "assets/web/pyramid-m.jpg" : "assets/web/pyramid.jpg",   // phones: a 900px copy, a third of the download
   dot: 1, palette: null, levels: 5, contrast: 1.05,
   brightness: isMobile ? 1.12 : 1,   // phones: a touch brighter (baked in; a CSS filter costs every frame)
   focusY: 0.62,
@@ -1442,8 +1476,10 @@ function createDither(container, canvas, opts) {
   return { view, render, ready };
 }
 
-// Animated dither: a worker re-dithers the photo ~10×/s with a drifting threshold pattern and a
-// soft heat-haze sway towards the bottom, and hands back finished frames (drawing one is cheap).
+// Animated dither: a worker re-dithers the photo several times a second with a drifting threshold
+// pattern and a soft heat-haze sway towards the bottom, and hands back finished frames (drawing
+// one is cheap, so it keeps going while the page scrolls).
+// It answers to touch: a soft light follows the finger or the cursor, and a tap sends out a ring.
 // Pauses when the section is off screen, the tab is hidden, or reduced motion is preferred.
 function startLiveDither(canvas, ctx, lut, cfg) {
   if (typeof Worker === "undefined" || typeof createImageBitmap === "undefined") return null;
@@ -1451,35 +1487,73 @@ function startLiveDither(canvas, ctx, lut, cfg) {
   const code = `
     const B = ${JSON.stringify(BAYER)};
     const OFF = [[0,0],[4,4],[4,0],[0,4],[2,6],[6,2],[6,6],[2,2]];
-    let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false, f = 0;
+    let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false;
     const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0}, glow = ${+cfg.glow || 0};
-    let wave = new Int16Array(0);
+    const touchFps = ${+cfg.touchFps || 24}, PTR_MS = 900, RING_MS = 1300;
+    let wave = new Int16Array(0), extra = new Int16Array(0);
+    let ptr = null;                                // { x, y, t }: where the finger or cursor last was
+    const rings = [];                              // { x, y, t }: taps
     onmessage = (e) => {
       const m = e.data;
       if (m.type === "lut") lut = m.lut;
       else if (m.type === "src") { src = m.data; w = m.w; h = m.h; }
       else if (m.type === "run") { on = m.on; if (on && !timer) tick(); }
       else if (m.type === "done") busy = false;
+      else if (m.type === "ptr") { ptr = { x: m.x, y: m.y, t: performance.now() }; wake(); }
+      else if (m.type === "tap") { rings.push({ x: m.x, y: m.y, t: performance.now() }); if (rings.length > 4) rings.shift(); wake(); }
     };
+    // a touch shouldn't wait for the next slow beat
+    function wake() { if (on && timer) { clearTimeout(timer); timer = setTimeout(tick, 0); } }
+    // brightness added by touch, per pixel: a soft spot under the pointer, a ring growing from each tap
+    function touchLight(now) {
+      if (extra.length !== w * h) extra = new Int16Array(w * h); else extra.fill(0);
+      const unit = Math.max(w, h) / 100;           // sizes follow the picture, not the screen
+      if (ptr) {
+        const R = 9 * unit, R2 = R * R, S = 70 * (1 - (now - ptr.t) / PTR_MS);
+        const y0 = Math.max(0, Math.floor(ptr.y - R)), y1 = Math.min(h - 1, Math.ceil(ptr.y + R));
+        const x0 = Math.max(0, Math.floor(ptr.x - R)), x1 = Math.min(w - 1, Math.ceil(ptr.x + R));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const d2 = (x - ptr.x) * (x - ptr.x) + (y - ptr.y) * (y - ptr.y);
+          if (d2 < R2) { const k = 1 - d2 / R2; extra[y * w + x] += S * k * k; }
+        }
+      }
+      for (const r of rings) {
+        const age = (now - r.t) / RING_MS, rad = (3 + 38 * (1 - (1 - age) * (1 - age))) * unit;
+        const W = (2.2 + 3 * age) * unit, A = 85 * (1 - age), R = rad + W;
+        const y0 = Math.max(0, Math.floor(r.y - R)), y1 = Math.min(h - 1, Math.ceil(r.y + R));
+        const x0 = Math.max(0, Math.floor(r.x - R)), x1 = Math.min(w - 1, Math.ceil(r.x + R));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const k = 1 - Math.abs(Math.sqrt((x - r.x) * (x - r.x) + (y - r.y) * (y - r.y)) - rad) / W;
+          if (k > 0) extra[y * w + x] += A * k;
+        }
+      }
+      return extra;
+    }
     function tick() {
       timer = 0;
       if (!on) return;
-      timer = setTimeout(tick, 1000 / fps);
+      const now = performance.now();
+      while (rings.length && now - rings[0].t > RING_MS) rings.shift();
+      if (ptr && now - ptr.t > PTR_MS) ptr = null;
+      const touched = !!ptr || rings.length > 0;
+      timer = setTimeout(tick, 1000 / (touched ? touchFps : fps));
       if (!src || busy) return;                    // skip a beat rather than queue frames up
       busy = true;
-      const t = performance.now() / 1000, [ox, oy] = OFF[f++ % OFF.length];
+      const t = now / 1000, [ox, oy] = OFF[Math.floor(t * fps) % OFF.length];
       const out = new ImageData(w, h), d = out.data;
       // light bands along the diagonal (x + y), drifting slowly: a brightness offset per diagonal
       if (wave.length !== w + h) wave = new Int16Array(w + h);
       for (let i = 0; i < w + h; i++) wave[i] = glow ? Math.round(glow * (Math.sin(i * 0.009 - t * 0.9) * 0.7 + Math.sin(i * 0.023 + t * 1.7) * 0.3)) : 0;
+      const ex = touched ? touchLight(now) : null;
       const lv = (v, g) => { v += g; return v < 0 ? 0 : v > 255 ? 255 : v; };
       for (let y = 0; y < h; y++) {
-        const g = y / h, wgt = g * g * g;          // haze grows towards the ground
+        const depth = y / h, wgt = depth * depth * depth;   // haze grows towards the ground
         const dx = amp ? Math.round(amp * wgt * (Math.sin(y * 0.06 + t * 2.4) + 0.5 * Math.sin(y * 0.017 - t * 1.3))) : 0;
         const row = ((y + oy) & 7) * 8, base = y * w;
         for (let x = 0; x < w; x++) {
           let sx = x + dx; if (sx < 0) sx = 0; else if (sx >= w) sx = w - 1;
-          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)], g = wave[x + y];
+          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)];
+          const g = ex ? wave[x + y] + ex[base + x] : wave[x + y];
           d[o] = lut[lv(src[k], g) * 64 + th]; d[o + 1] = lut[lv(src[k + 1], g) * 64 + th]; d[o + 2] = lut[lv(src[k + 2], g) * 64 + th]; d[o + 3] = 255;
         }
       }
@@ -1495,28 +1569,53 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     bmp.close();
     worker.postMessage({ type: "done" });
   };
-  let visible = false, scrolling = false, still = 0, sent = null;
-  // the shimmer holds still while the page is moving (moving + shimmering reads as TV static,
-  // and it keeps the phone free for the scroll), and picks up again once scrolling stops
+  let visible = false, sent = null;
   const update = () => {
-    const on = visible && !scrolling && !document.hidden;
+    const on = visible && !document.hidden;
     if (on !== sent) { sent = on; worker.postMessage({ type: "run", on }); }
   };
   document.addEventListener("visibilitychange", update);
-  addEventListener("scroll", () => {
-    if (!scrolling) { scrolling = true; update(); }
-    clearTimeout(still);
-    still = setTimeout(() => { scrolling = false; update(); }, 220);
-  }, { passive: true });
+
+  // where a touch or the cursor is, in the canvas's own pixels; at most one message per frame.
+  // All listeners are passive: they only watch, and never hold up the scroll.
+  let next = null, queued = false;
+  const point = (type, p) => {
+    next = { type, cx: p.clientX, cy: p.clientY };
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (!visible || !canvas.width) return;
+      const r = canvas.getBoundingClientRect();
+      worker.postMessage({ type: next.type, x: ((next.cx - r.left) / r.width) * canvas.width, y: ((next.cy - r.top) / r.height) * canvas.height });
+    });
+  };
+  const listen = (el) => {
+    el.addEventListener("pointerdown", (e) => {
+      const r = canvas.getBoundingClientRect();
+      worker.postMessage({ type: "tap", x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height });
+    }, { passive: true });
+    el.addEventListener("pointermove", (e) => point("ptr", e), { passive: true });
+    // a finger that starts scrolling stops sending pointer moves; touch moves keep coming
+    el.addEventListener("touchmove", (e) => e.touches[0] && point("ptr", e.touches[0]), { passive: true });
+  };
   return {
     source(w, h, data) { const copy = new Uint8ClampedArray(data); worker.postMessage({ type: "src", w, h, data: copy }, [copy.buffer]); },
-    watch(el) { new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el); },
+    watch(el) {
+      new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el);
+      listen(el);
+    },
   };
 }
 
+// The footer's photo is fetched only once the footer is within two screens, so it doesn't compete
+// with the hero for a phone's connection while the page opens.
 function initFooterDither() {
   const footer = document.querySelector(".footer");
-  createDither(footer, footer.querySelector(".footer__bg"), DITHER_FOOTER);
+  const start = () => createDither(footer, footer.querySelector(".footer__bg"), DITHER_FOOTER);
+  if (typeof IntersectionObserver === "undefined") return start();
+  const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: "200% 0px" });
+  io.observe(footer);
 }
 
 // Hero: the poster is dithered once at a small, fixed dot size (redrawn only on resize),
@@ -1566,9 +1665,11 @@ const demReady = new Promise((resolve) => {
   document.head.appendChild(s);
 });
 
-// the hero must never sit blank: draw it and show the nav immediately, and build the
-// products and countdown now so the page has its full height from the start;
-// only the text animations (which measure lines) wait for the web fonts below
+// Everything starts at once; nothing waits for fonts or the map's terrain:
+//  - headings are split into lines straight away and re-made by themselves when a font arrives
+//  - the map is drawn when its terrain file is in (heroScroll)
+// On a slow connection the page used to sit for seconds with its headings hidden and no scroll
+// animations at all, waiting for every font.
 initHeroDither();
 heroIntro();
 initShop();
@@ -1576,37 +1677,19 @@ initOrder();
 initPrayer();
 initMenu();
 initCountdown();
+initMarquees();
+initTilt();
+initFooterDither();
+heroScroll();
+initReveals();
 
-// the font stylesheets load without blocking paint, so wait for them (then for the
-// fonts themselves) before measuring text for the line animations; never wait over 3s
-const fontSheets = [...document.querySelectorAll('link[rel="stylesheet"][onload]')].map(
-  (l) => l.media === "all" && l.sheet ? Promise.resolve() : new Promise((r) => { l.addEventListener("load", r, { once: true }); l.addEventListener("error", r, { once: true }); })
-);
-const fontsReady = Promise.race([
-  Promise.all(fontSheets).then(() => document.fonts.ready),
-  new Promise((r) => setTimeout(r, 3000)),
-]);
-
-fontsReady.then(async () => {
-  initMarquees();
-  initTilt();
-  initFooterDither();
-  // the text added above can pull in more Korean font pieces: lay it out so the
-  // browser requests them, then let them finish before the line animations measure text
-  const settle = async () => {
-    const until = performance.now() + 3000;
-    do {
-      void document.body.offsetHeight;
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]);
-    } while (document.fonts.status !== "loaded" && performance.now() < until);
-  };
-  await settle();
-  await demReady;
-  heroScroll();
-  await settle();          // the map labels just added may pull in more font files
-  initReveals();
-  ScrollTrigger.refresh();
+// fonts and pictures arriving change line breaks and heights: re-measure the scroll animations
+if (document.fonts) {
+  document.fonts.addEventListener("loadingdone", () => refreshScroll(250));
+  document.fonts.ready.then(() => refreshScroll(250));
+}
+addEventListener("load", () => {
+  refreshScroll(100);
   // opened with a link like .../#shop: go there now that the layout is final
   if (location.hash.length > 1 && document.querySelector(location.hash)) lenis.scrollTo(location.hash, { immediate: true });
 });

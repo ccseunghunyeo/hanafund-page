@@ -12,8 +12,9 @@
     // In-app browsers (KakaoTalk, Instagram, Facebook, Naver, Line…) show the page in a web view
     // that grows and shrinks as the app's bars hide while you scroll; there the screen-height unit
     // (lvh) follows it, so every section resized mid-scroll and the page jumped. In those, and
-    // wherever lvh isn't steadier than the visible height, --vh is fixed in pixels instead,
-    // and only measured again when the width changes (rotation).
+    // wherever lvh isn't steadier than the visible height, --vh is fixed in pixels instead.
+    // The height follows the web view until the first touch or scroll (some apps are still sizing it while
+    // the page opens), then stays put; after that only a change of width (rotation) measures again.
     (function () {
       var root = document.documentElement;
       if (!matchMedia("(hover: none) and (pointer: coarse)").matches) return;
@@ -26,21 +27,29 @@
         root.removeChild(d);
         return h;
       };
-      var large = probe("lvh"), small = probe("svh");
-      if (!inApp && large > small + 1) return;          // Safari & co.: lvh is already steady
-      var width = innerWidth;
+      var locked = 0, width = 0, touched = false;
       var lock = function () {
-        var h = Math.max(innerHeight, root.clientHeight, large || 0);
+        var h = Math.max(innerHeight || 0, root.clientHeight || 0);
+        if (h < 300) return;                            // the view has no size yet: leave lvh in charge
+        if (!inApp && probe("lvh") > probe("svh") + 1) return;   // Safari & co.: lvh is already steady
+        width = innerWidth;
+        if (Math.abs(h - locked) < 1) return;
+        locked = h;
         root.style.setProperty("--vh", (h / 100).toFixed(3) + "px");
         root.classList.add("vh-locked");
+        if (window.ScrollTrigger) ScrollTrigger.refresh();
       };
       lock();
+      document.addEventListener("DOMContentLoaded", lock);
+      addEventListener("load", lock);
+      var settle = function () { touched = true; };       // first touch or scroll: the height stays from here
+      addEventListener("touchstart", settle, { passive: true, once: true });
+      addEventListener("scroll", settle, { passive: true, once: true });
       addEventListener("resize", function () {
-        if (innerWidth === width) return;               // only the bars moved: keep the height
-        width = innerWidth; large = probe("lvh"); lock();
+        if (touched && innerWidth === width) return;    // only the bars moved: keep the height
+        lock();
       });
     })();
-    setTimeout(function () { document.documentElement.classList.remove("reveal-pending"); }, 8000);
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2027 UCM · 이집트 비전트립</title>
@@ -64,13 +73,23 @@
   <meta property="og:image:alt" content="2027 UCM EGYPT VISION-TRIP 포스터: 사막을 걷는 낙타들과 이집트 국기" />
   <meta name="twitter:card" content="summary_large_image" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <!-- font stylesheets load without blocking the first paint (text shows in a fallback font for a moment) -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Anton+SC&family=Black+Han+Sans&family=Geist+Mono:wght@500;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <!-- Pretendard: Korean companion to Inter -->
-  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <!-- the site's own fonts (assets/fonts, see the top of css/style.css): the two the first screen needs start now -->
+  <link rel="preload" href="assets/fonts/pretendard-site.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // CDN fonts, kept only as a safety net for characters the site's own files don't hold (text
+    // added later, or typed into the order form). Their stylesheets are added once the page has
+    // loaded, and no font file is downloaded from them unless such a character shows up.
+    addEventListener("load", function () {
+      setTimeout(function () {
+        ["https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic+Coding:wght@400;700&display=swap",
+         "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"].forEach(function (href) {
+          var l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.appendChild(l);
+        });
+      }, 1500);
+    });
+  </script>
   <!-- start the hero photo download right away, before scripts and fonts -->
   <link rel="preload" href="assets/web/hero.jpg" as="image" fetchpriority="high" media="(min-width: 768px)" />
   <link rel="preload" href="assets/web/hero-m.jpg" as="image" fetchpriority="high" media="(max-width: 767px)" />
@@ -147,7 +166,7 @@
       <div class="about section-flex">
         <h2 class="h-l" data-reveal>하나의 팀, <span class="desktop-block">이집트를 향한 하나의 마음</span></h2>
         <div class="about__media" data-reveal-media>
-          <img loading="lazy" decoding="async" src="assets/web/team.jpg" width="1400" height="1980" alt="2027 UCM 이집트 비전트립 포스터: 팀원들의 흑백 사진" />
+          <img loading="lazy" decoding="async" src="assets/web/team.jpg" srcset="assets/web/team-m.jpg 1000w, assets/web/team.jpg 1400w" sizes="(max-width: 767px) 92vw, 44rem" width="1400" height="1980" alt="2027 UCM 이집트 비전트립 포스터: 팀원들의 흑백 사진" />
         </div>
         <div class="container-s about__content section-flex">
           <p class="text-p" data-reveal-text>2027년 2월 1일부터 15일까지, UCM 팀은 이집트로 떠나 함께 기도하고 예배하며 섬깁니다. 넘치는 기도 부탁드립니다.</p>

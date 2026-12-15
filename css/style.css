@@ -3,6 +3,21 @@
    Sizes are in em off a fluid root (1.111vw, max 21.33px),
    so the whole page scales with the viewport.
    ========================================================= */
+/* The site's own font files (assets/fonts): each holds only the characters used on the page, so a
+   phone gets 7 small files from this site instead of dozens of pieces from font CDNs.
+   Rebuild them with tools/build-fonts.py after adding text with new Korean characters; until
+   then a missing character falls back to the CDN fonts further down each font list. */
+@font-face { font-family: "Inter Site"; src: url("../assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pretendard Site"; src: url("../assets/fonts/pretendard-site.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Anton SC Site"; src: url("../assets/fonts/anton-sc-latin.woff2") format("woff2"); font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Black Han Sans Site"; src: url("../assets/fonts/black-han-sans-site.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist Mono Site"; src: url("../assets/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Nanum Gothic Coding Site"; src: url("../assets/fonts/nanum-gothic-coding-400-site.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nanum Gothic Coding Site"; src: url("../assets/fonts/nanum-gothic-coding-700-site.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -11,7 +26,7 @@
   --grey: #f5f5f5;
   --accent: #66e6ff;           /* poster cyan — swap freely */
   /* Latin + digits in Inter, Hangul in Pretendard (drawn to match Inter) */
-  --font: "Inter", "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font: "Inter Site", "Pretendard Site", "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
   --section-p: 8.75rem;
   --ease-out: cubic-bezier(.65, 0, .35, 1);
   --ease-roll: cubic-bezier(.625, .05, 0, 1);
@@ -375,9 +390,9 @@ body.is--ready .hero__company { transform: none; }
 .shop__heading > .text-s { font-size: 11px; }
 /* reference typefaces: Anton SC for the title, Geist Mono for everything else;
    Hangul falls back to Black Han Sans / Nanum Gothic Coding, the closest Korean matches */
-.shop { --shop-mono: "Geist Mono", "Nanum Gothic Coding", ui-monospace, monospace; }
+.shop { --shop-mono: "Geist Mono Site", "Nanum Gothic Coding Site", "Nanum Gothic Coding", ui-monospace, monospace; }
 .shop__title {
-  font-family: "Anton SC", "Black Han Sans", Impact, sans-serif; font-weight: 400; text-transform: uppercase;
+  font-family: "Anton SC Site", "Black Han Sans Site", "Black Han Sans", Impact, sans-serif; font-weight: 400; text-transform: uppercase;
   font-size: clamp(40px, 4.5vw, 70px); line-height: 1; letter-spacing: -.025em;
 }
 .shop__heading > .text-s, .shop__tab, .shop__link, .pcard__empty, .pcard__name, .pcard__desc, .pcard__price {
