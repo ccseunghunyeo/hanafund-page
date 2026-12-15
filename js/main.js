@@ -1479,7 +1479,6 @@ function createDither(container, canvas, opts) {
 // Animated dither: a worker re-dithers the photo several times a second with a drifting threshold
 // pattern and a soft heat-haze sway towards the bottom, and hands back finished frames (drawing
 // one is cheap, so it keeps going while the page scrolls).
-// It answers to touch: a soft light follows the finger or the cursor.
 // Pauses when the section is off screen, the tab is hidden, or reduced motion is preferred.
 function startLiveDither(canvas, ctx, lut, cfg) {
   if (typeof Worker === "undefined" || typeof createImageBitmap === "undefined") return null;
@@ -1489,49 +1488,25 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     const OFF = [[0,0],[4,4],[4,0],[0,4],[2,6],[6,2],[6,6],[2,2]];
     let lut, src = null, w = 0, h = 0, on = false, timer = 0, busy = false;
     const fps = ${+cfg.fps || 10}, amp = ${+cfg.shimmer || 0}, glow = ${+cfg.glow || 0};
-    const touchFps = ${+cfg.touchFps || 24}, PTR_MS = 900;
-    let wave = new Int16Array(0), extra = new Int16Array(0);
-    let ptr = null;                                // { x, y, t }: where the finger or cursor last was
+    let wave = new Int16Array(0);
     onmessage = (e) => {
       const m = e.data;
       if (m.type === "lut") lut = m.lut;
       else if (m.type === "src") { src = m.data; w = m.w; h = m.h; }
       else if (m.type === "run") { on = m.on; if (on && !timer) tick(); }
       else if (m.type === "done") busy = false;
-      else if (m.type === "ptr") { ptr = { x: m.x, y: m.y, t: performance.now() }; wake(); }
     };
-    // a touch shouldn't wait for the next slow beat
-    function wake() { if (on && timer) { clearTimeout(timer); timer = setTimeout(tick, 0); } }
-    // brightness added by touch, per pixel: a soft spot under the pointer
-    function touchLight(now) {
-      if (extra.length !== w * h) extra = new Int16Array(w * h); else extra.fill(0);
-      const unit = Math.max(w, h) / 100;           // sizes follow the picture, not the screen
-      if (ptr) {
-        const R = 9 * unit, R2 = R * R, S = 70 * (1 - (now - ptr.t) / PTR_MS);
-        const y0 = Math.max(0, Math.floor(ptr.y - R)), y1 = Math.min(h - 1, Math.ceil(ptr.y + R));
-        const x0 = Math.max(0, Math.floor(ptr.x - R)), x1 = Math.min(w - 1, Math.ceil(ptr.x + R));
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const d2 = (x - ptr.x) * (x - ptr.x) + (y - ptr.y) * (y - ptr.y);
-          if (d2 < R2) { const k = 1 - d2 / R2; extra[y * w + x] += S * k * k; }
-        }
-      }
-      return extra;
-    }
     function tick() {
       timer = 0;
       if (!on) return;
-      const now = performance.now();
-      if (ptr && now - ptr.t > PTR_MS) ptr = null;
-      const touched = !!ptr;
-      timer = setTimeout(tick, 1000 / (touched ? touchFps : fps));
+      timer = setTimeout(tick, 1000 / fps);
       if (!src || busy) return;                    // skip a beat rather than queue frames up
       busy = true;
-      const t = now / 1000, [ox, oy] = OFF[Math.floor(t * fps) % OFF.length];
+      const t = performance.now() / 1000, [ox, oy] = OFF[Math.floor(t * fps) % OFF.length];
       const out = new ImageData(w, h), d = out.data;
       // light bands along the diagonal (x + y), drifting slowly: a brightness offset per diagonal
       if (wave.length !== w + h) wave = new Int16Array(w + h);
       for (let i = 0; i < w + h; i++) wave[i] = glow ? Math.round(glow * (Math.sin(i * 0.009 - t * 0.9) * 0.7 + Math.sin(i * 0.023 + t * 1.7) * 0.3)) : 0;
-      const ex = touched ? touchLight(now) : null;
       const lv = (v, g) => { v += g; return v < 0 ? 0 : v > 255 ? 255 : v; };
       for (let y = 0; y < h; y++) {
         const depth = y / h, wgt = depth * depth * depth;   // haze grows towards the ground
@@ -1539,8 +1514,7 @@ function startLiveDither(canvas, ctx, lut, cfg) {
         const row = ((y + oy) & 7) * 8, base = y * w;
         for (let x = 0; x < w; x++) {
           let sx = x + dx; if (sx < 0) sx = 0; else if (sx >= w) sx = w - 1;
-          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)];
-          const g = ex ? wave[x + y] + ex[base + x] : wave[x + y];
+          const k = (base + sx) * 4, o = (base + x) * 4, th = B[row + ((x + ox) & 7)], g = wave[x + y];
           d[o] = lut[lv(src[k], g) * 64 + th]; d[o + 1] = lut[lv(src[k + 1], g) * 64 + th]; d[o + 2] = lut[lv(src[k + 2], g) * 64 + th]; d[o + 3] = 255;
         }
       }
@@ -1563,31 +1537,9 @@ function startLiveDither(canvas, ctx, lut, cfg) {
   };
   document.addEventListener("visibilitychange", update);
 
-  // where a touch or the cursor is, in the canvas's own pixels; at most one message per frame.
-  // All listeners are passive: they only watch, and never hold up the scroll.
-  let next = null, queued = false;
-  const point = (type, p) => {
-    next = { type, cx: p.clientX, cy: p.clientY };
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      if (!visible || !canvas.width) return;
-      const r = canvas.getBoundingClientRect();
-      worker.postMessage({ type: next.type, x: ((next.cx - r.left) / r.width) * canvas.width, y: ((next.cy - r.top) / r.height) * canvas.height });
-    });
-  };
-  const listen = (el) => {
-    el.addEventListener("pointermove", (e) => point("ptr", e), { passive: true });
-    // a finger that starts scrolling stops sending pointer moves; touch moves keep coming
-    el.addEventListener("touchmove", (e) => e.touches[0] && point("ptr", e.touches[0]), { passive: true });
-  };
   return {
     source(w, h, data) { const copy = new Uint8ClampedArray(data); worker.postMessage({ type: "src", w, h, data: copy }, [copy.buffer]); },
-    watch(el) {
-      new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el);
-      listen(el);
-    },
+    watch(el) { new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el); },
   };
 }
 
