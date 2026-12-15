@@ -1275,7 +1275,13 @@ function createDither(container, canvas, opts) {
     const lv = Math.min(levels, base + (scaled - base > (t + 0.5) / 64 ? 1 : 0));
     lut[v * 64 + t] = pal ? lv : Math.round((lv / levels) * 255);
   }
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  // a normal (GPU) canvas: pixels are read back only once per resize, and the live frames
+  // drawn into it are then cheap to put on screen while scrolling
+  const ctx = canvas.getContext("2d");
+  // the photo is scaled and read back on a separate CPU canvas (fast readback), then the
+  // finished dither is put on the visible one
+  const work = document.createElement("canvas");
+  const wctx = work.getContext("2d", { willReadFrequently: true });
   let blocked = false;
   const live = opts.live && !pal ? startLiveDither(canvas, ctx, lut, opts.live) : null;
 
@@ -1286,9 +1292,10 @@ function createDither(container, canvas, opts) {
     const w = Math.max(1, Math.ceil(canvas.clientWidth / dot));
     const h = Math.max(1, Math.ceil(canvas.clientHeight / dot));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (work.width !== w || work.height !== h) { work.width = w; work.height = h; }
 
-    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
-    else ctx.clearRect(0, 0, w, h);
+    if (fill) { wctx.fillStyle = fill; wctx.fillRect(0, 0, w, h); }
+    else wctx.clearRect(0, 0, w, h);
     const iw = img.naturalWidth, ih = img.naturalHeight;
     let s, y;
     if (opts.fit === "width") {
@@ -1301,12 +1308,12 @@ function createDither(container, canvas, opts) {
     }
     const dw = iw * s, dh = ih * s;
     const x = (w - dw) / 2 + view.panX * w;
-    ctx.drawImage(img, x, y, dw, dh);
+    wctx.drawImage(img, x, y, dw, dh);
 
-    if (blocked) return;
+    if (blocked) { ctx.clearRect(0, 0, w, h); ctx.drawImage(work, 0, 0); return; }
     let data;
-    try { data = ctx.getImageData(0, 0, w, h); }
-    catch { blocked = true; return; } // opened as a file:// page: the plain photo stays instead
+    try { data = wctx.getImageData(0, 0, w, h); }
+    catch { blocked = true; ctx.clearRect(0, 0, w, h); ctx.drawImage(work, 0, 0); return; } // opened as a file:// page: the plain photo stays instead
     const d = data.data;
     if (live) live.source(w, h, d);                // the worker animates from the undithered frame
     for (let yy = 0; yy < h; yy++) {
@@ -1408,9 +1415,19 @@ function startLiveDither(canvas, ctx, lut, cfg) {
     bmp.close();
     worker.postMessage({ type: "done" });
   };
-  let visible = false;
-  const update = () => worker.postMessage({ type: "run", on: visible && !document.hidden });
+  let visible = false, scrolling = false, still = 0, sent = null;
+  // the shimmer holds still while the page is moving (moving + shimmering reads as TV static,
+  // and it keeps the phone free for the scroll), and picks up again once scrolling stops
+  const update = () => {
+    const on = visible && !scrolling && !document.hidden;
+    if (on !== sent) { sent = on; worker.postMessage({ type: "run", on }); }
+  };
   document.addEventListener("visibilitychange", update);
+  addEventListener("scroll", () => {
+    if (!scrolling) { scrolling = true; update(); }
+    clearTimeout(still);
+    still = setTimeout(() => { scrolling = false; update(); }, 220);
+  }, { passive: true });
   return {
     source(w, h, data) { const copy = new Uint8ClampedArray(data); worker.postMessage({ type: "src", w, h, data: copy }, [copy.buffer]); },
     watch(el) { new IntersectionObserver(([en]) => { visible = en.isIntersecting; update(); }).observe(el); },

@@ -167,23 +167,22 @@ html.lenis, html.lenis body { height: auto; }
 
 .hero__inner { display: contents; }
 .hero__overlay { position: absolute; inset: 0; z-index: 3; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; }
-/* phones: the hero's scroll effects run in the browser itself, locked to the finger
+/* phones: the hero's scroll effects run in the browser itself, locked to the finger.
+   The dithered photo has no parallax here: it scrolls with the page, so its dots move in whole
+   pixels instead of crawling (which looked like static).
    (class set in js/main.js heroScroll). Range: from the hero's bottom at the screen bottom
    until it reaches the top, i.e. while the black section slides over it. */
 @supports (animation-timeline: view()) {
   .css-scroll .hero { view-timeline: --hero block; }
   .css-scroll .hero__top,
-  .css-scroll .hero__bg,
   .css-scroll .hero__overlay {
     animation-timing-function: linear; animation-fill-mode: both;
     animation-duration: auto; animation-timeline: --hero; animation-range: exit 0% exit 100%;
   }
   .css-scroll .hero__top { animation-name: hero-sink; }
-  .css-scroll .hero__bg { animation-name: hero-parallax; }
   .css-scroll .hero__overlay { animation-name: hero-dim; }
 }
 @keyframes hero-sink { to { translate: 0 80%; } }
-@keyframes hero-parallax { to { translate: 0 30lvh; } }
 @keyframes hero-dim { to { opacity: 1; } }
 
 .hero__top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; width: 100%; }
