@@ -222,10 +222,10 @@ html.lenis, html.lenis body { height: auto; }
   clip-path: inset(50%); white-space: nowrap;
 }
 @media (width <= 767px) {
-  /* phones: the hero is only as tall as what it holds: the header and countdown (11.5rem), then the
-     poster (as wide as the screen, 800x558). Stretched to the full screen it left a tall band of
-     empty sky between the two. Never taller than the screen itself. */
-  .hero { padding: 1rem; min-height: min(calc(var(--vh) * 100), calc(100vw * 558 / 800 + 11.5rem)); }
+  /* phones: the hero fills the visible screen exactly, whatever the phone's size (--vh, set at the
+     top). --hero-air is the open sky that leaves between the header with the countdown (11.5rem)
+     and the poster (as wide as the screen, 800x558); the countdown moves down into it, below. */
+  .hero { padding: 1rem; --hero-air: max(0px, calc(var(--vh) * 100 - 100vw * 558 / 800 - 11.5rem)); }
 }
 
 .hero__inner { display: contents; }
@@ -370,7 +370,7 @@ html.lenis, html.lenis body { height: auto; }
 @media (width <= 767px) {
   .hero__countdown {
     --num: 2.15rem; --label: .92rem;
-    top: 100%; width: auto; margin: 0; min-height: 0;
+    top: calc(100% + var(--hero-air) * .5); width: auto; margin: 0; min-height: 0;   /* halfway down the open sky */
     flex-direction: column; align-items: stretch; gap: .75rem;
     padding-top: .875rem; border-top: 1px solid rgba(255,255,255,.55);
   }
