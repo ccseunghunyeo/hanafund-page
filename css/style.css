@@ -938,22 +938,23 @@ body.is--ready .hero__company { transform: none; }
   .shop__subnote { font-size: 13px; }
 }
 
-/* ---- labels on each product, above its name: 사전예약, the hand-out date, 특가
-        (set per product with preorder / date / badge in PRODUCTS, js/main.js) ---- */
-.pcard__tags { list-style: none; display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: .25rem; }
+/* ---- labels on each product's photo, top right: 사전예약 and the hand-out date
+        (set per product with preorder / date in PRODUCTS, js/main.js). 특가 is the sticker on the
+        top left. The details panel slides over them, as it does over the sticker ---- */
+.pcard__tags {
+  position: absolute; top: .75rem; right: .75rem; z-index: 2; max-width: calc(100% - 1.5rem);
+  list-style: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .375rem; pointer-events: none;
+}
 .pcard__tag {
   padding: .25rem .625rem; border: 1px solid var(--black); border-radius: .25rem;
   background: var(--white); color: var(--black);
   font-family: var(--shop-mono); font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap;
 }
 .pcard__tag--fill { background: var(--black); color: var(--white); }   /* 사전예약, as in the notice above */
-.pcard__tag--deal { background: var(--accent); }                       /* 특가: the poster's cyan */
 @media (width <= 767px) {
-  /* half-width cards: 사전예약 and 특가 on one line, the date on the next, so every card's
-     labels take the same two lines and the names beside each other stay level */
-  .pcard__tags { display: grid; grid-template-columns: auto auto 1fr; justify-items: start; gap: .25rem; }
-  .pcard__tag--date { grid-column: 1 / -1; grid-row: 2; }
-  .pcard__tag { padding: .1875rem .4375rem; font-size: 11px; }
+  /* half-width photos: one under the other against the right edge, clear of the sticker */
+  .pcard__tags { top: .375rem; right: .375rem; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .1875rem; }
+  .pcard__tag { padding: .125rem .375rem; font-size: 10.5px; }
 }
 
 /* ---- about: faint drifting contour lines behind the heading ---- */

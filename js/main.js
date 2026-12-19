@@ -1039,9 +1039,9 @@ const PRODUCT_INFO = {
 //   category  groups products under a filter tab (tabs are made from these automatically)
 //   images    one photo, or several for a set (shown side by side)
 //   price     one line, or a list of lines for several options
-//   badge     optional stamp on the photo, e.g. "특가"; also shown as a label above the name
-//   preorder  true shows a 사전예약 label above the name
-//   date      when it is handed out, shown as a label above the name, e.g. "12월 27일 배부"
+//   badge     optional sticker on the photo's top left corner, e.g. "특가"
+//   preorder  true puts a 사전예약 label on the photo's top right corner
+//   date      when it is handed out, a label next to it, e.g. "12월 27일 배부"
 //   details   optional spec list shown in the card: [["label", "text"], ...]
 //   parts     for a set: the products in it, matching names in PRODUCT_INFO
 //   fit       "cover" for a regular photo that should fill its frame (default: packaging shown whole on white)
@@ -1270,12 +1270,12 @@ function initShop() {
     } else media.appendChild(el("span", "pcard__empty text-s", "사진 준비 중"));
     if (p.badge) media.appendChild(el("span", "pcard__badge", p.badge));
     const cap = el("div", "pcard__caption");
-    // labels above the name: 사전예약, the hand-out date, 특가
-    const tags = [p.preorder && ["사전예약", " pcard__tag--fill"], p.date && [p.date, " pcard__tag--date"], p.badge && [p.badge, " pcard__tag--deal"]].filter(Boolean);
+    // labels on the photo's top right corner: 사전예약 and the hand-out date (특가 is the sticker on the left)
+    const tags = [p.preorder && ["사전예약", " pcard__tag--fill"], p.date && [p.date, ""]].filter(Boolean);
     if (tags.length) {
       const ul = el("ul", "pcard__tags");
       tags.forEach(([text, cls]) => ul.append(el("li", "pcard__tag" + cls, text)));
-      cap.append(ul);
+      media.append(ul);
     }
     cap.append(el("h3", "pcard__name", p.name));
     if (p.desc) cap.append(el("p", "pcard__desc", p.desc));
