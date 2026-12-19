@@ -235,8 +235,9 @@
   <!-- ============ FUNDRAISING SHOP ============ -->
   <!-- Products are listed in PRODUCTS in js/main.js -->
   <section class="section shop" id="shop" aria-labelledby="shop-title">
-    <!-- layout: heading, toolbar (filter tabs + link), grid of product cards, two per row.
-         Products and categories live in PRODUCTS in js/main.js -->
+    <!-- layout: heading, notice card, then two lists, each under its own subtitle:
+         사전예약 상품 (toolbar with filter tabs + link, grid of product cards, two per row) and
+         본 펀드레이징 음식 (sold on site). Products and categories live in PRODUCTS, the food in FOODS, in js/main.js -->
     <header class="shop__heading">
       <p class="text-s" data-reveal-text>비전트립 후원 상품</p>
       <h2 class="shop__title" id="shop-title" data-reveal>비전트립을 응원해 주세요.</h2>
@@ -267,12 +268,25 @@
         </li>
       </ol>
     </aside>
+    <!-- list 1: 사전예약 상품 (filter tabs + product cards) -->
+    <div class="shop__sub">
+      <h3 class="shop__subtitle" data-reveal>사전예약 상품</h3>
+      <p class="shop__subnote" data-reveal-text>(배부 일정을 확인해 주세요!)</p>
+    </div>
     <div class="shop__toolbar">
       <div class="shop__tabs" id="shop-tabs" role="tablist" aria-label="상품 카테고리"><!-- filled by js --></div>
       <a class="shop__link text-s" href="#shop" data-order><span data-text-roll>주문 신청</span><span aria-hidden="true">↗</span></a>
     </div>
     <div class="shop__panel">
       <div class="shop__track" id="shop-track" role="tabpanel" aria-label="상품 목록"><!-- filled by js --></div>
+    </div>
+    <!-- list 2: food sold on site at the main fundraising. Items live in FOODS in js/main.js -->
+    <div class="shop__sub shop__sub--food" id="shop-food">
+      <h3 class="shop__subtitle" data-reveal>1월 17일 &amp; 24일 본 펀드레이징 음식 안내</h3>
+      <p class="shop__subnote" data-reveal-text>(현장 판매)</p>
+    </div>
+    <div class="shop__panel">
+      <div class="shop__track shop__track--food" id="food-track" aria-label="본 펀드레이징 음식 목록"><!-- filled by js --></div>
     </div>
   </section>
 

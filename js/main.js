@@ -1039,7 +1039,9 @@ const PRODUCT_INFO = {
 //   category  groups products under a filter tab (tabs are made from these automatically)
 //   images    one photo, or several for a set (shown side by side)
 //   price     one line, or a list of lines for several options
-//   badge     optional stamp on the photo, e.g. "특가"
+//   badge     optional stamp on the photo, e.g. "특가"; also shown as a label above the name
+//   preorder  true shows a 사전예약 label above the name
+//   date      when it is handed out, shown as a label above the name, e.g. "12월 27일 배부"
 //   details   optional spec list shown in the card: [["label", "text"], ...]
 //   parts     for a set: the products in it, matching names in PRODUCT_INFO
 //   fit       "cover" for a regular photo that should fill its frame (default: packaging shown whole on white)
@@ -1047,6 +1049,8 @@ const PRODUCTS = [
   {
     name: "아이에스업 소식",
     category: "영양제",
+    preorder: true,
+    date: "12월 27일 배부",
     desc: "낱개 또는 2개 세트로 구매할 수 있어요.",
     // order: 제품설명, 섭취방법, 용량, 주원료, 부원료
     details: [
@@ -1063,6 +1067,8 @@ const PRODUCTS = [
   {
     name: "양파 장아찌",
     category: "음식",
+    preorder: true,
+    date: "1월 17일 배부",
     desc: "손맛",
     price: "6,000원",
     order: ["onion"],
@@ -1074,6 +1080,8 @@ const PRODUCTS = [
     parts: ["헤비톡클로로필", "메타 밸런스"],
     badge: "특가",
     category: "영양제",
+    preorder: true,
+    date: "12월 27일 배부",
     desc: "헤비톡클로로필 + 메타 밸런스",
     price: "30,000원",
     order: ["set2"],
@@ -1084,11 +1092,20 @@ const PRODUCTS = [
     parts: ["메타 밸런스", "헤비톡클로로필", "에이지이 365V2"],
     badge: "특가",
     category: "영양제",
+    preorder: true,
+    date: "12월 27일 배부",
     desc: "메타 밸런스 + 헤비톡클로로필 + 에이지이 365V2",
     price: "50,000원",
     order: ["set3"],
     images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"],
   },
+];
+
+// Food sold on site at the main fundraising (1월 17일 & 24일), shown under its own subtitle below
+// the products. Same fields as PRODUCTS (name, desc, price, images, fit, date, badge); leave out
+// "order", since it is sold on the day. While the list is empty the section says 메뉴 준비 중.
+const FOODS = [
+  // { name: "…", desc: "…", price: "5,000원", images: ["assets/products/….jpg"], fit: "cover" },
 ];
 
 /* ---------- Ordering: form -> your Google Sheet (via Google Apps Script), pay by bank transfer ---------- */
@@ -1253,6 +1270,13 @@ function initShop() {
     } else media.appendChild(el("span", "pcard__empty text-s", "사진 준비 중"));
     if (p.badge) media.appendChild(el("span", "pcard__badge", p.badge));
     const cap = el("div", "pcard__caption");
+    // labels above the name: 사전예약, the hand-out date, 특가
+    const tags = [p.preorder && ["사전예약", " pcard__tag--fill"], p.date && [p.date, " pcard__tag--date"], p.badge && [p.badge, " pcard__tag--deal"]].filter(Boolean);
+    if (tags.length) {
+      const ul = el("ul", "pcard__tags");
+      tags.forEach(([text, cls]) => ul.append(el("li", "pcard__tag" + cls, text)));
+      cap.append(ul);
+    }
     cap.append(el("h3", "pcard__name", p.name));
     if (p.desc) cap.append(el("p", "pcard__desc", p.desc));
     const specList = (rows) => {
@@ -1337,6 +1361,10 @@ function initShop() {
   }
 
   select(0);
+
+  // second list: the main fundraising's food, sold on site
+  const foodTrack = document.getElementById("food-track");
+  if (foodTrack) foodTrack.replaceChildren(...(FOODS.length ? FOODS.map(card) : [el("p", "shop__empty", "메뉴 준비 중입니다.")]));
 }
 
 /* ---------- Mobile menu ---------- */
