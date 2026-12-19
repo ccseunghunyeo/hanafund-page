@@ -137,17 +137,26 @@ function initReveals() {
       gsap.to(el, { autoAlpha: 1, ...MEDIA }),
     ), hide);
   });
-  // Small frames and tiles (the shop's 사전예약 물품 안내, the food tiles) are tied to the scroll
-  // itself rather than played on a timer: each fades in over the first quarter of its way up the
-  // screen, drifting up a little, and fades out again over the last stretch as it leaves the top.
-  // It follows the finger both ways, so nothing pops in, replays or sits waiting.
-  // Phones: the browser runs it in step with the finger (.css-scroll [data-reveal-items] in
-  // style.css). Computers and older phones: the same pass from here, scrubbed like the hero.
-  if (!document.documentElement.classList.contains("css-scroll")) {
-    document.querySelectorAll("[data-reveal-items] > *").forEach((it) => {
-      gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: it, start: "top bottom", end: "bottom top", scrub: SCRUB } })
-        .fromTo(it, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 26, ease: "power1.out" })
-        .to(it, { autoAlpha: 0, y: -14, duration: 12, ease: "power1.in" }, 88);
+  // Small frames and tiles (the shop's 사전예약 물품 안내, the food tiles) fade in with a plain CSS
+  // transition (.is--in in style.css), started here once as each one comes a little way into
+  // view. Nothing is moved from script and nothing is tied to the scroll position:
+  //  - moved from script (GSAP), a frame is drawn by the page's main thread, which on iPhone runs
+  //    apart from the finger's scrolling, so the motion stuttered against the moving page;
+  //  - tied to the scroll (CSS view timelines), only Safari 26.4 and later runs it off the main
+  //    thread; before that it trails the finger, and on iOS 18 it falls back to a script scrub.
+  // A CSS transition of opacity and transform is run by the compositor on every iPhone.
+  // An item is put back once it is a quarter screen past either edge, so it plays again
+  // whichever way you come to it; that reset is instant and off screen.
+  if ("IntersectionObserver" in window) {
+    const show = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) e.target.classList.add("is--in");
+    }), { rootMargin: "-6% 0px -6% 0px" });
+    const reset = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) e.target.classList.remove("is--in");
+    }), { rootMargin: "25% 0px 25% 0px" });
+    document.querySelectorAll("[data-reveal-items]").forEach((group) => {
+      group.classList.add("is--armed");
+      [...group.children].forEach((it) => { show.observe(it); reset.observe(it); });
     });
   }
   // everything is split and set to its start position: the headings may show now

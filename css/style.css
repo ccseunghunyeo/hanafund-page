@@ -1143,27 +1143,19 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or o
 /* ---- phones: smooth, steady text while scrolling ---- */
 /* headings that animate in wait, hidden, until main.js has split them (no show → vanish → slide in) */
 .reveal-pending :is([data-reveal], [data-reveal-text], [data-reveal-media], [data-reveal-items]) { visibility: hidden; }
-/* frames and tiles that fade in with the scroll (the notice frames, the food tiles): each keeps
-   its own layer, so the browser doesn't build and drop one as it passes */
-[data-reveal-items] > * { will-change: transform, translate, opacity; }
-/* phones: the browser runs their pass itself, in step with the finger (as it does the hero's).
-   Over an item's whole way across the screen: it fades in and drifts up a little over the first
-   quarter, stays put, then fades out over the last stretch as it leaves the top. The same pass
-   is scrubbed from js/main.js (initReveals) on computers and older phones.
-   view() follows the nearest scrolling box, and "overflow: hidden" makes one of the shop section
-   and of a food group; "clip" cuts off the same way without that, so the page's scroll is followed. */
-@supports (animation-timeline: view()) {
-  .css-scroll .shop, .css-scroll .fday { overflow: clip; }
-  .css-scroll [data-reveal-items] > * {
-    animation: item-pass linear both;
-    animation-timeline: view(); animation-range: cover 0% cover 100%;
-  }
+/* frames and tiles that fade in (the notice frames, the food tiles): a plain transition of opacity
+   and transform, which the browser's compositor runs on every phone, apart from the scrolling and
+   from the page's script. initReveals (js/main.js) arms the group and adds is--in to each item as
+   it comes into view; taking is--in away again (off screen) has no transition, so it is instant.
+   Each item keeps its own layer, so none is built as the fade starts or dropped as it ends. */
+[data-reveal-items] > * { will-change: transform, opacity; }
+[data-reveal-items].is--armed > * { opacity: 0; transform: translate3d(0, 12px, 0); }
+[data-reveal-items].is--armed > .is--in {
+  opacity: 1; transform: translate3d(0, 0, 0);
+  transition: opacity .7s cubic-bezier(.3, .1, .3, 1), transform .9s cubic-bezier(.2, .6, .2, 1);
 }
-@keyframes item-pass {
-  0%   { opacity: 0; translate: 0 20px; animation-timing-function: cubic-bezier(.3, .45, .55, 1); }
-  26%  { opacity: 1; translate: 0 0; animation-timing-function: linear; }
-  88%  { opacity: 1; translate: 0 0; animation-timing-function: cubic-bezier(.45, 0, .8, .65); }
-  100% { opacity: 0; translate: 0 -14px; }
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal-items].is--armed > * { opacity: 1; transform: none; transition: none; }
 }
 /* map labels are moved with transforms from js/main.js (apply) */
 .marker, .sea-label { left: 0; top: 0; }
