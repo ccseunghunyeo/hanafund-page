@@ -137,27 +137,19 @@ function initReveals() {
       gsap.to(el, { autoAlpha: 1, ...MEDIA }),
     ), hide);
   });
-  // Small frames and tiles (the shop's 사전예약 물품 안내, the food tiles): each one fades and rises
-  // in as it comes into view itself, so a row lower down still moves when you get to it instead
-  // of having finished off screen. Those side by side follow each other left to right.
-  // The fade and the rise are separate, gentler tweens: on one fast-starting curve a frame was
-  // nearly solid within a few frames, which read as popping in rather than easing in.
-  document.querySelectorAll("[data-reveal-items]").forEach((group) => {
-    const items = [...group.children];
-    items.forEach((it) => {
-      const tws = [];
-      const hide = () => { stop(tws); gsap.set(it, { autoAlpha: 0, y: 32, force3D: true }); };
-      hide();
-      revealBothWays(it, () => {
-        const col = items.filter((o) => o.offsetTop === it.offsetTop).indexOf(it);   // place in its row
-        const delay = 0.05 + col * 0.09;
-        tws.push(
-          gsap.to(it, { autoAlpha: 1, duration: 0.75, ease: "power1.out", delay }),
-          gsap.to(it, { y: 0, duration: isMobile ? 0.95 : 1.1, ease: "power2.out", delay, force3D: true }),
-        );
-      }, hide);
+  // Small frames and tiles (the shop's 사전예약 물품 안내, the food tiles) are tied to the scroll
+  // itself rather than played on a timer: each fades in over the first quarter of its way up the
+  // screen, drifting up a little, and fades out again over the last stretch as it leaves the top.
+  // It follows the finger both ways, so nothing pops in, replays or sits waiting.
+  // Phones: the browser runs it in step with the finger (.css-scroll [data-reveal-items] in
+  // style.css). Computers and older phones: the same pass from here, scrubbed like the hero.
+  if (!document.documentElement.classList.contains("css-scroll")) {
+    document.querySelectorAll("[data-reveal-items] > *").forEach((it) => {
+      gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: it, start: "top bottom", end: "bottom top", scrub: SCRUB } })
+        .fromTo(it, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 26, ease: "power1.out" })
+        .to(it, { autoAlpha: 0, y: -14, duration: 12, ease: "power1.in" }, 88);
     });
-  });
+  }
   // everything is split and set to its start position: the headings may show now
   document.documentElement.classList.remove("reveal-pending");
 }
@@ -1124,7 +1116,7 @@ const FOOD_DAYS = [
 //   images  its photo; a list of several shows them together. None shows "사진 준비 중".
 //   fit     "product" shows packaging whole on white instead of filling the frame
 const FOODS = {
-  "과일모찌": { price: "", images: [] },   // photo to come
+  "과일모찌": { price: "", images: ["assets/products/food-fruit-mochi.jpg"] },
   "고구마칩": { price: "", images: ["assets/products/food-sweet-potato-chips.jpg"] },
   "밀크티": { price: "", images: ["assets/products/food-milk-tea.jpg"] },
   "쌍화차": { price: "", images: ["assets/products/food-ssanghwa-tea.jpg"] },

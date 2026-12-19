@@ -1143,9 +1143,28 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or o
 /* ---- phones: smooth, steady text while scrolling ---- */
 /* headings that animate in wait, hidden, until main.js has split them (no show → vanish → slide in) */
 .reveal-pending :is([data-reveal], [data-reveal-text], [data-reveal-media], [data-reveal-items]) { visibility: hidden; }
-/* frames and tiles that fade and rise in (initReveals): each keeps its own layer, so the browser
-   doesn't build one as the move starts and drop it as it ends (a hitch at both ends on phones) */
-[data-reveal-items] > * { will-change: transform, opacity; }
+/* frames and tiles that fade in with the scroll (the notice frames, the food tiles): each keeps
+   its own layer, so the browser doesn't build and drop one as it passes */
+[data-reveal-items] > * { will-change: transform, translate, opacity; }
+/* phones: the browser runs their pass itself, in step with the finger (as it does the hero's).
+   Over an item's whole way across the screen: it fades in and drifts up a little over the first
+   quarter, stays put, then fades out over the last stretch as it leaves the top. The same pass
+   is scrubbed from js/main.js (initReveals) on computers and older phones.
+   view() follows the nearest scrolling box, and "overflow: hidden" makes one of the shop section
+   and of a food group; "clip" cuts off the same way without that, so the page's scroll is followed. */
+@supports (animation-timeline: view()) {
+  .css-scroll .shop, .css-scroll .fday { overflow: clip; }
+  .css-scroll [data-reveal-items] > * {
+    animation: item-pass linear both;
+    animation-timeline: view(); animation-range: cover 0% cover 100%;
+  }
+}
+@keyframes item-pass {
+  0%   { opacity: 0; translate: 0 20px; animation-timing-function: cubic-bezier(.3, .45, .55, 1); }
+  26%  { opacity: 1; translate: 0 0; animation-timing-function: linear; }
+  88%  { opacity: 1; translate: 0 0; animation-timing-function: cubic-bezier(.45, 0, .8, .65); }
+  100% { opacity: 0; translate: 0 -14px; }
+}
 /* map labels are moved with transforms from js/main.js (apply) */
 .marker, .sea-label { left: 0; top: 0; }
 /* the dark section's title, run by the browser in step with the finger (class set in heroScroll).
