@@ -137,15 +137,26 @@ function initReveals() {
       gsap.to(el, { autoAlpha: 1, ...MEDIA }),
     ), hide);
   });
-  // A row of small frames (the shop's 사전예약 물품 안내): each rises in just after the one before
-  document.querySelectorAll("[data-reveal-items]").forEach((el) => {
-    const items = [...el.children];
-    const tws = [];
-    const hide = () => { stop(tws); gsap.set(items, { autoAlpha: 0, y: 28 }); };
-    hide();
-    revealBothWays(el, () => tws.push(
-      gsap.to(items, { autoAlpha: 1, y: 0, duration: TEXT.duration, stagger: isMobile ? 0.08 : 0.12, ease: TEXT.ease, delay: 0.1 }),
-    ), hide);
+  // Small frames and tiles (the shop's 사전예약 물품 안내, the food tiles): each one fades and rises
+  // in as it comes into view itself, so a row lower down still moves when you get to it instead
+  // of having finished off screen. Those side by side follow each other left to right.
+  // The fade and the rise are separate, gentler tweens: on one fast-starting curve a frame was
+  // nearly solid within a few frames, which read as popping in rather than easing in.
+  document.querySelectorAll("[data-reveal-items]").forEach((group) => {
+    const items = [...group.children];
+    items.forEach((it) => {
+      const tws = [];
+      const hide = () => { stop(tws); gsap.set(it, { autoAlpha: 0, y: 32, force3D: true }); };
+      hide();
+      revealBothWays(it, () => {
+        const col = items.filter((o) => o.offsetTop === it.offsetTop).indexOf(it);   // place in its row
+        const delay = 0.05 + col * 0.09;
+        tws.push(
+          gsap.to(it, { autoAlpha: 1, duration: 0.75, ease: "power1.out", delay }),
+          gsap.to(it, { y: 0, duration: isMobile ? 0.95 : 1.1, ease: "power2.out", delay, force3D: true }),
+        );
+      }, hide);
+    });
   });
   // everything is split and set to its start position: the headings may show now
   document.documentElement.classList.remove("reveal-pending");
@@ -1102,25 +1113,27 @@ const PRODUCTS = [
 ];
 
 // Food sold on site at the main fundraising, shown under its own subtitle below the products,
-// one group per day. To change a day's menu, edit its "items"; the names must match FOOD_PHOTOS.
+// one group per day. To change a day's menu, edit its "items"; the names must match FOODS.
 const FOOD_DAYS = [
   { date: "1월 17일", items: ["과일모찌", "고구마칩", "밀크티", "쌍화차", "커피", "양파 장아찌"] },
   { date: "1월 24일", items: ["떠먹는 케이크", "사라다빵", "호두정과", "쌍화차", "커피", "영양제"] },
 ];
-// Each food's photo, by name (a food sold on both days is listed once). A list of several shows
-// them side by side; fit: "product" shows packaging whole on white instead of filling the frame.
-// A food with no photo here shows "사진 준비 중".
-const FOOD_PHOTOS = {
-  "과일모찌": { images: [] },   // photo to come
-  "고구마칩": { images: ["assets/products/food-sweet-potato-chips.jpg"] },
-  "밀크티": { images: ["assets/products/food-milk-tea.jpg"] },
-  "쌍화차": { images: ["assets/products/food-ssanghwa-tea.jpg"] },
-  "커피": { images: ["assets/products/food-coffee.jpg"] },
-  "양파 장아찌": { images: ["assets/products/onion-jangajji.jpg"] },
-  "떠먹는 케이크": { images: ["assets/products/food-spoon-cake.jpg"] },
-  "사라다빵": { images: ["assets/products/food-salad-bread.jpg"] },
-  "호두정과": { images: ["assets/products/food-walnut-jeonggwa.jpg"] },
-  "영양제": { images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"], fit: "product" },
+// Each food, by name (a food sold on both days is listed once):
+//   price   shown under the name, e.g. "3,000원"; a list gives several lines, e.g.
+//           ["낱개 20,000원", "2개 세트 30,000원"]. Left as "" the tile shows no price.
+//   images  its photo; a list of several shows them together. None shows "사진 준비 중".
+//   fit     "product" shows packaging whole on white instead of filling the frame
+const FOODS = {
+  "과일모찌": { price: "", images: [] },   // photo to come
+  "고구마칩": { price: "", images: ["assets/products/food-sweet-potato-chips.jpg"] },
+  "밀크티": { price: "", images: ["assets/products/food-milk-tea.jpg"] },
+  "쌍화차": { price: "", images: ["assets/products/food-ssanghwa-tea.jpg"] },
+  "커피": { price: "", images: ["assets/products/food-coffee.jpg"] },
+  "양파 장아찌": { price: "", images: ["assets/products/onion-jangajji.jpg"] },
+  "떠먹는 케이크": { price: "", images: ["assets/products/food-spoon-cake.jpg"] },
+  "사라다빵": { price: "", images: ["assets/products/food-salad-bread.jpg"] },
+  "호두정과": { price: "", images: ["assets/products/food-walnut-jeonggwa.jpg"] },
+  "영양제": { price: "", images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"], fit: "product" },
 };
 
 /* ---------- Ordering: form -> your Google Sheet (via Google Apps Script), pay by bank transfer ---------- */
@@ -1380,17 +1393,43 @@ function initShop() {
   // second list: the main fundraising's food, sold on site. One group per day: a bar with the
   // date, then small tiles (photo + name). The reveal attributes are picked up by initReveals.
   const daysEl = document.getElementById("food-days");
+  // A tile's photos are fetched and decoded while it is still a screen away, so a tile fades in
+  // with its picture already in it (loaded as it arrived, the picture popped in part way through).
+  const loadPhotos = (tile) => tile.querySelectorAll("img[data-src]").forEach((img) => {
+    img.src = img.dataset.src;
+    img.removeAttribute("data-src");
+    if (img.decode) img.decode().catch(() => {});
+  });
+  const aheadOfView = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries, io) => entries.forEach((e) => {
+        if (e.isIntersecting) { io.unobserve(e.target); loadPhotos(e.target); }
+      }), { rootMargin: "100% 0px" })
+    : { observe: loadPhotos };
   const foodTile = (name) => {
-    const { images = [], fit } = FOOD_PHOTOS[name] || {};
+    const { images = [], fit, price } = FOODS[name] || {};
     const tile = el("figure", "fcard");
     const media = el("div", "fcard__media" + (fit === "product" ? " fcard__media--product" : ""));
     images.forEach((src) => {
       const img = el("img");
-      img.src = src; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+      img.alt = ""; img.dataset.src = src;
       media.append(img);
     });
+    if (images.length) aheadOfView.observe(tile);
     if (!images.length) media.append(el("span", "pcard__empty text-s", "사진 준비 중"));
-    tile.append(media, el("figcaption", "fcard__name", name));
+    const cap = el("figcaption", "fcard__cap");
+    cap.append(el("span", "fcard__name", name));
+    const lines = [].concat(price || []).filter(Boolean);
+    if (lines.length) {
+      const prices = el("span", "fcard__price");
+      // bold only the amount (e.g. "20,000원"), keep labels like "낱개" regular, as on the product cards
+      lines.forEach((line) => {
+        const row = el("span", "fcard__price-line");
+        line.split(/(\d[\d,]*\s*원)/).forEach((part, i) => { if (part) row.append(i % 2 ? el("strong", null, part) : part); });
+        prices.append(row);
+      });
+      cap.append(prices);
+    }
+    tile.append(media, cap);
     return tile;
   };
   if (daysEl) daysEl.replaceChildren(...FOOD_DAYS.map((day) => {

@@ -962,10 +962,14 @@ body.is--ready .hero__company { transform: none; }
 .fcard__media--product:has(> img:nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; place-items: center; gap: .5rem 1rem; }
 .fcard__media--product:has(> img:nth-child(3)) > img { width: 100%; height: 100%; min-height: 0; }
 .fcard__media--product:has(> img:nth-child(3)) > img:nth-child(3) { grid-column: 1 / -1; width: 55%; }
-.fcard__name {
+/* under the photo: the name, with its price on the right when it has one (FOODS, js/main.js) */
+.fcard__cap {
+  flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .125rem .75rem;
   padding: .8125rem 1.125rem .875rem; border-top: 1px solid var(--black);
   font-family: var(--shop-mono); font-size: 17px; font-weight: 600; line-height: 1.4;
 }
+.fcard__price { display: flex; flex-direction: column; align-items: flex-end; font-size: 15px; font-weight: 500; }
+.fcard__price strong { font-size: 19px; font-weight: 700; }
 @media (width <= 767px) {
   .shop__sub { margin-top: 1.25rem; padding: 0 .25rem .875rem; }
   .shop__sub--food { margin-top: 3.5rem; }
@@ -978,7 +982,10 @@ body.is--ready .hero__company { transform: none; }
   .fday__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fcard__media { aspect-ratio: 1 / 1; }
   .fcard__media--product { gap: .375rem; padding: .625rem; }
-  .fcard__name { padding: .5625rem .625rem .625rem; font-size: 14px; }
+  /* narrow tiles: the price goes under the name, on every tile, so rows stay level */
+  .fcard__cap { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; gap: .0625rem; padding: .5625rem .625rem .625rem; font-size: 14px; }
+  .fcard__price { align-items: flex-start; font-size: 12px; }
+  .fcard__price strong { font-size: 16px; }
 }
 
 /* ---- labels on each product's photo, top right: 사전예약 and the hand-out date
@@ -1136,6 +1143,9 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; }   /* menu or o
 /* ---- phones: smooth, steady text while scrolling ---- */
 /* headings that animate in wait, hidden, until main.js has split them (no show → vanish → slide in) */
 .reveal-pending :is([data-reveal], [data-reveal-text], [data-reveal-media], [data-reveal-items]) { visibility: hidden; }
+/* frames and tiles that fade and rise in (initReveals): each keeps its own layer, so the browser
+   doesn't build one as the move starts and drop it as it ends (a hitch at both ends on phones) */
+[data-reveal-items] > * { will-change: transform, opacity; }
 /* map labels are moved with transforms from js/main.js (apply) */
 .marker, .sea-label { left: 0; top: 0; }
 /* the dark section's title, run by the browser in step with the finger (class set in heroScroll).
