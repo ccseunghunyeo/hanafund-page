@@ -137,6 +137,16 @@ function initReveals() {
       gsap.to(el, { autoAlpha: 1, ...MEDIA }),
     ), hide);
   });
+  // A row of small frames (the shop's 사전예약 물품 안내): each rises in just after the one before
+  document.querySelectorAll("[data-reveal-items]").forEach((el) => {
+    const items = [...el.children];
+    const tws = [];
+    const hide = () => { stop(tws); gsap.set(items, { autoAlpha: 0, y: 28 }); };
+    hide();
+    revealBothWays(el, () => tws.push(
+      gsap.to(items, { autoAlpha: 1, y: 0, duration: TEXT.duration, stagger: isMobile ? 0.08 : 0.12, ease: TEXT.ease, delay: 0.1 }),
+    ), hide);
+  });
   // everything is split and set to its start position: the headings may show now
   document.documentElement.classList.remove("reveal-pending");
 }
