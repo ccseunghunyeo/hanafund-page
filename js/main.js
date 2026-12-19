@@ -1351,7 +1351,8 @@ const DITHER_HERO = {
   src: isMobile ? "assets/web/hero-m.jpg" : "assets/web/hero.jpg",   // same files as the CSS poster
   dot: 1, palette: null, levels: 5, contrast: 1.0,
   fit: "width",             // whole poster width always visible, anchored to the bottom
-  fill: "#69aed5",          // fallback sky colour; normally read from the poster's top edge
+  fill: "#6cb0d5",          // the poster's sky colour, for the space above it; read from the poster itself when possible
+  cropTop: 0.02,            // the file has a thin dark line and stray white marks along its top edge: leave that strip out
   minHeight: 0.8,           // on wide screens the poster covers at least the visible hero (canvas is 125% tall)
   // gentle motion, drawn off the main thread so scrolling stays smooth:
   //   fps     how often the dots change          shimmer  heat-haze sway near the ground, in dots
@@ -1422,7 +1423,9 @@ function createDither(container, canvas, opts) {
     }
     const dw = iw * s, dh = ih * s;
     const x = (w - dw) / 2 + view.panX * w;
-    wctx.drawImage(img, x, y, dw, dh);
+    // without the strip along the photo's top edge, if set (cropTop): the fill colour shows there instead
+    const cut = Math.round(ih * (opts.cropTop || 0));
+    wctx.drawImage(img, 0, cut, iw, ih - cut, x, y + cut * s, dw, dh - cut * s);
 
     if (blocked) { ctx.clearRect(0, 0, w, h); ctx.drawImage(work, 0, 0); return; }
     let data;
@@ -1445,14 +1448,17 @@ function createDither(container, canvas, opts) {
     ctx.putImageData(data, 0, 0);
   }
 
-  // read the fill colour from the image's top edge so extra space blends in
+  // read the fill colour from the photo's own sky, so the space above the photo continues it with
+  // no visible join: a patch of plain sky in the upper right (clear of the flagpole on the left),
+  // just under the strip that is left out
   function sampleFill() {
     if (!opts.fill) return;
     try {
       const c = document.createElement("canvas");
       c.width = 32; c.height = 1;
       const cx = c.getContext("2d");
-      cx.drawImage(img, 0, 2, img.naturalWidth, 6, 0, 0, 32, 1);
+      const iw = img.naturalWidth, ih = img.naturalHeight, top = (opts.cropTop || 0) + 0.01;
+      cx.drawImage(img, iw * 0.5, ih * top, iw * 0.45, ih * 0.05, 0, 0, 32, 1);
       const p = cx.getImageData(0, 0, 32, 1).data;
       let r = 0, g = 0, b = 0;
       for (let i = 0; i < 32; i++) { r += p[i * 4]; g += p[i * 4 + 1]; b += p[i * 4 + 2]; }
