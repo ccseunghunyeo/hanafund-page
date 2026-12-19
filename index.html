@@ -56,7 +56,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <meta name="claude:search" content="A Korean-language one-page landing site for the 2027 UCM Egypt Vision Trip, February 1 to 15. Visitors land on a full-screen hero of the trip poster drawn with a live dither filter, a dark section with a scroll-driven map of Egypt, a fundraising shop of products sold to support the trip, an accordion of the team's prayer requests with Bible verses, and a footer with a live countdown to the February 1, 2027 departure. Bold black-and-white Inter and Pretendard type with smooth scroll animations." />
+  <meta name="claude:search" content="A Korean-language one-page landing site for the 2027 UCM Egypt Vision Trip, February 1 to 15. Visitors land on a full-screen hero of the trip poster drawn with a live dither filter, with a live countdown to the February 1, 2027 departure at its top, a dark section with a scroll-driven map of Egypt, a fundraising shop of products sold to support the trip, an accordion of the team's prayer requests with Bible verses, and a footer over a photo of the pyramids. Bold black-and-white Inter and Pretendard type with smooth scroll animations." />
   <meta name="description" content="2027년 2월 1일–15일, UCM 팀이 이집트로 떠납니다. 후원 상품과 기도로 함께해 주세요." />
   <link rel="canonical" href="https://ucmfundraise.com/" />
   <meta name="theme-color" content="#000000" />
@@ -133,6 +133,59 @@
         <span class="logo__mark">UCM</span>
         <span class="text-s logo__text">2027 비전트립</span>
       </a>
+
+      <!-- live countdown to departure; the date is in data-countdown (Korea time). The small script
+           right under it does the ticking, so the numbers are right from the first frame and never
+           wait for js/main.js -->
+      <div class="hero__countdown" data-countdown="2027-02-01T00:00:00+09:00" role="timer" aria-label="출발까지 남은 시간">
+        <div class="countdown__head">
+          <p class="text-p">출발까지</p>
+          <span class="text-s">2027.02.01</span>
+        </div>
+        <div class="countdown__units">
+          <div class="countdown__unit"><span class="countdown__num" data-unit="d">00</span><span class="countdown__label text-s">일</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="h">00</span><span class="countdown__label text-s">시간</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="m">00</span><span class="countdown__label text-s">분</span></div>
+          <div class="countdown__unit"><span class="countdown__num" data-unit="s">00</span><span class="countdown__label text-s">초</span></div>
+        </div>
+        <p class="countdown__done" hidden>이집트로 출발했습니다</p>
+      </div>
+      <script>
+        (function () {
+          var root = document.querySelector("[data-countdown]");
+          var target = new Date(root.dataset.countdown).getTime();
+          var els = {};
+          root.querySelectorAll("[data-unit]").forEach(function (e) { els[e.dataset.unit] = e; });
+          var timer = 0, over = false;
+          var tick = function () {
+            var left = Math.max(0, Math.floor((target - Date.now()) / 1000));
+            var parts = { d: Math.floor(left / 86400), h: Math.floor(left / 3600) % 24, m: Math.floor(left / 60) % 60, s: left % 60 };
+            for (var k in parts) {
+              var v = (parts[k] < 10 ? "0" : "") + parts[k];
+              if (els[k].textContent !== v) els[k].textContent = v;
+            }
+            if (left === 0) {
+              over = true;
+              clearInterval(timer);
+              root.classList.add("is--done");
+              root.querySelector(".countdown__done").hidden = false;
+            }
+          };
+          var run = function (on) {
+            clearInterval(timer);
+            if (!on || over) return;
+            tick();
+            if (!over) timer = setInterval(tick, 1000);
+          };
+          run(true);
+          // the numbers only change while the hero is on screen, so nothing is redrawn once a
+          // second further down the page
+          if ("IntersectionObserver" in window) {
+            new IntersectionObserver(function (entries) { run(entries[entries.length - 1].isIntersecting); })
+              .observe(root.closest(".hero"));
+          }
+        })();
+      </script>
     </div>
 
   </section>
@@ -262,21 +315,6 @@
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- live countdown to departure; the date is in data-countdown (Korea time), ticks in js/main.js (initCountdown) -->
-      <div class="footer__countdown" data-countdown="2027-02-01T00:00:00+09:00" role="timer" aria-label="출발까지 남은 시간">
-        <div class="countdown__head">
-          <p class="text-p">출발까지</p>
-          <span class="text-s">2027.02.01</span>
-        </div>
-        <div class="countdown__units">
-          <div class="countdown__unit"><span class="countdown__num" data-unit="d">00</span><span class="countdown__label text-s">일</span></div>
-          <div class="countdown__unit"><span class="countdown__num" data-unit="h">00</span><span class="countdown__label text-s">시간</span></div>
-          <div class="countdown__unit"><span class="countdown__num" data-unit="m">00</span><span class="countdown__label text-s">분</span></div>
-          <div class="countdown__unit"><span class="countdown__num" data-unit="s">00</span><span class="countdown__label text-s">초</span></div>
-        </div>
-        <p class="countdown__done h-l" hidden>이집트로 출발했습니다</p>
       </div>
     </footer>
   </div>

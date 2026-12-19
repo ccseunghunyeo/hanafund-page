@@ -1564,32 +1564,6 @@ function initHeroDither() {
   heroDither.ready.then(() => requestAnimationFrame(() => canvas.classList.add("is--drawn")));
 }
 
-/* ---------- Countdown to departure (footer) ---------- */
-function initCountdown() {
-  const root = document.querySelector("[data-countdown]");
-  if (!root) return;
-  const target = new Date(root.dataset.countdown).getTime();
-  const els = Object.fromEntries([...root.querySelectorAll("[data-unit]")].map((e) => [e.dataset.unit, e]));
-  const done = root.querySelector(".countdown__done");
-  const pad = (n) => String(n).padStart(2, "0");
-  let timer;
-  const tick = () => {
-    const left = Math.max(0, Math.floor((target - Date.now()) / 1000));
-    const parts = { d: Math.floor(left / 86400), h: Math.floor(left / 3600) % 24, m: Math.floor(left / 60) % 60, s: left % 60 };
-    for (const k in parts) {
-      const v = pad(parts[k]);
-      if (els[k].textContent !== v) els[k].textContent = v;
-    }
-    if (left === 0) {
-      root.classList.add("is--done");
-      done.hidden = false;
-      clearInterval(timer);
-    }
-  };
-  tick();
-  timer = setInterval(tick, 1000);
-}
-
 /* ---------- Boot ---------- */
 // the map's terrain data is large: fetch it alongside, so the hero and the rest start without it
 const demReady = new Promise((resolve) => {
@@ -1611,7 +1585,6 @@ initShop();
 initOrder();
 initPrayer();
 initMenu();
-initCountdown();
 initMarquees();
 initTilt();
 initFooterDither();

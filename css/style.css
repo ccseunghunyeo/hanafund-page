@@ -280,6 +280,57 @@ html.lenis, html.lenis body { height: auto; }
   .menu__links { display: flex; flex-direction: column; gap: .75rem; }
 }
 
+/* countdown to departure, at the top of the hero: in the header row between the logo and the
+   navbar on computers, in a row of its own right under them on phones. It is placed out of the
+   header's flow, so the header keeps its size (its scroll movement is a share of its own height)
+   and it sinks and dims with the header. Ticked by the small script next to it in index.html */
+.hero__countdown {
+  position: absolute; top: 0; left: 0; right: 0; width: max-content; margin-inline: auto;
+  display: flex; align-items: flex-end; gap: 1.75rem;
+  color: var(--white); text-shadow: 0 1px 10px rgba(0,0,0,.3);
+  animation: nav-in .8s ease-out backwards;   /* fades in with the navbar */
+  transition: opacity .3s .45s;
+}
+.countdown__head { display: flex; flex-direction: column; gap: .125rem; padding-bottom: .25rem; }
+.countdown__head > .text-p { font-weight: 600; }
+.countdown__units { display: flex; gap: 1.5rem; }
+.countdown__unit { display: flex; align-items: baseline; gap: .3125rem; }
+.countdown__num {
+  font-size: 3.75rem; line-height: .9; font-weight: 700; letter-spacing: -.05em;
+  font-variant-numeric: tabular-nums;
+}
+.countdown__done { font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; }
+.hero__countdown.is--done .countdown__units { display: none; }
+@media (prefers-reduced-motion: reduce) { .hero__countdown { animation: none; } }
+/* very wide, short screens (a phone on its side, ultrawide monitors): the poster's own lettering
+   reaches up into the header row there, so the countdown gets the navbar's dark glass behind it */
+@media (min-aspect-ratio: 2/1) and (width > 767px) {
+  .hero__countdown {
+    align-items: center; padding: .53rem 1rem; border-radius: .3125rem;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    text-shadow: none;
+  }
+  .countdown__head { padding-bottom: 0; line-height: 1.2; }
+  .countdown__num { font-size: 2.6rem; }
+}
+@media (min-aspect-ratio: 2/1) and (width > 767px) and (hover: none) {
+  .hero__countdown { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.7); }
+}
+@media (width <= 767px) {
+  .hero__countdown {
+    top: 100%; width: auto; margin: 0;
+    flex-direction: column; align-items: stretch; gap: .625rem;
+    padding-top: .875rem; border-top: 1px solid rgba(255,255,255,.55);
+  }
+  .countdown__head { flex-direction: row; justify-content: space-between; align-items: baseline; padding-bottom: 0; }
+  .countdown__units { justify-content: space-between; gap: .5rem; }
+  .countdown__unit { gap: .25rem; }
+  .countdown__num { font-size: 3.25rem; }
+  .countdown__done { font-size: 1.75rem; }
+  /* the open menu covers the screen in white: the countdown steps aside, and returns as it closes */
+  .menu-open .hero__countdown { opacity: 0; transition-delay: 0s; }
+}
+
 /* floating, tilting card in the middle of the hero */
 .hero__card-wrap {
   position: absolute; inset: 0; z-index: 1;
@@ -636,14 +687,12 @@ body.is--ready .hero__company { transform: none; }
 }
 .footer__shade {
   position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(rgba(0,0,0,0) 62%, rgba(0,0,0,.55) 100%),   /* darker at the bottom for the countdown */
-    linear-gradient(#000 0%, rgba(0,0,0,.75) 22%, rgba(0,0,0,0) 48%);
+  background: linear-gradient(#000 0%, rgba(0,0,0,.75) 22%, rgba(0,0,0,0) 48%);
 }
 @media (width <= 767px) {
   /* phones: a light fade only behind the text, so the pyramids stay visible */
-  .footer__shade { background: linear-gradient(rgba(0,0,0,0) 72%, rgba(0,0,0,.5) 100%), linear-gradient(rgba(0,0,0,.62) 0%, rgba(0,0,0,.32) 34%, rgba(0,0,0,0) 56%); }
-  .footer__wrapper, .footer__countdown { text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+  .footer__shade { background: linear-gradient(rgba(0,0,0,.62) 0%, rgba(0,0,0,.32) 34%, rgba(0,0,0,0) 56%); }
+  .footer__wrapper { text-shadow: 0 1px 8px rgba(0,0,0,.45); }
   .footer__logo { text-shadow: none; }
 }
 .footer__wrapper { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 0 calc(var(--page-gutter) + 1.25rem) 1.25rem; }
@@ -665,32 +714,6 @@ body.is--ready .hero__company { transform: none; }
   .footer__wrapper { grid-template-columns: 1fr; gap: 2rem; padding: 0 1rem 1rem; }
   .footer__brand { width: auto; }
   .footer__nav { flex-direction: column; gap: 2rem; }
-}
-
-/* countdown to departure, pinned to the bottom of the footer */
-.footer__countdown {
-  position: relative; z-index: 1; margin-top: auto;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem;
-  margin-left: calc(var(--page-gutter) + 1.25rem); margin-right: calc(var(--page-gutter) + 1.25rem);
-  padding: 1.25rem 0 1.5rem; border-top: 1px solid rgba(255,255,255,.45);
-}
-.countdown__head { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .5rem; }
-.countdown__head > .text-p { color: rgba(255,255,255,.7); }
-.countdown__units { display: flex; gap: 2.5rem; }
-.countdown__unit { display: flex; align-items: baseline; gap: .375rem; }
-.countdown__num {
-  font-size: 6.5rem; line-height: .9; font-weight: 700; letter-spacing: -.05em;
-  font-variant-numeric: tabular-nums; text-shadow: 0 2px 24px rgba(0,0,0,.25);
-}
-.countdown__label { color: rgba(255,255,255,.75); }
-.countdown__done { padding-bottom: .25rem; }
-.footer__countdown.is--done .countdown__units { display: none; }
-@media (width <= 767px) {
-  .footer__countdown { flex-direction: column; align-items: stretch; gap: .75rem; margin: auto 1rem 0; padding: 1rem 0 1.25rem; }
-  .countdown__head { flex-direction: row; justify-content: space-between; padding-bottom: 0; }
-  .countdown__units { justify-content: space-between; gap: .5rem; }
-  .countdown__unit { gap: .25rem; }
-  .countdown__num { font-size: 3.25rem; }
 }
 
 /* split-text line masks need a little descender room */
