@@ -74,9 +74,12 @@
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <!-- the site's own fonts (assets/fonts, see the top of css/style.css): the two the first screen needs start now -->
+  <!-- the site's own fonts (assets/fonts, see the top of css/style.css): the ones the first screen needs start now -->
   <link rel="preload" href="assets/fonts/pretendard-site.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- the countdown's two pixel fonts, about 1 KB each -->
+  <link rel="preload" href="assets/fonts/pixel-digits-site.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/pixel-hangul-site.woff2" as="font" type="font/woff2" crossorigin />
   <script>
     // CDN fonts, kept only as a safety net for characters the site's own files don't hold (text
     // added later, or typed into the order form). Their stylesheets are added once the page has

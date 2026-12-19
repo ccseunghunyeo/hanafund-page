@@ -30,6 +30,10 @@ SOURCES = {
     "inter-latin.woff2": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7W0Q5nw.woff2",
     "anton-sc-latin.woff2": "https://fonts.gstatic.com/s/antonsc/v1/4UaBrEBBsgltGn71syLhx6jj4JN0.woff2",
     "geist-mono-latin.woff2": "https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmhHkjko.woff2",
+    # pixel fonts of the hero countdown, both under the SIL Open Font License 1.1:
+    # Press Start 2P is the font of the poster's own lettering; Neo둥근모 is a Korean pixel font
+    "PressStart2P-Regular.ttf": GF + "pressstart2p/PressStart2P-Regular.ttf",
+    "neodgm.ttf": "https://github.com/neodgm/neodgm/releases/download/v1.601/neodgm.ttf",
 }
 
 def source(name):
@@ -48,19 +52,32 @@ chars = {c for c in chars if c.isprintable()}
 hangul = sorted(c for c in chars if "가" <= c <= "힣")
 print(f"{len(chars)} characters, {len(hangul)} of them Hangul")
 
-def build(src, dest, keep_latin=True, wght=None):
+# the hero countdown's own characters: its two pixel fonts hold these and nothing else
+html = (ROOT / "index.html").read_text(encoding="utf-8")
+countdown = re.search(r'<div class="hero__countdown".*?</div>\s*<script>', html, re.S).group(0)
+countdown = set(re.sub(r"<[^>]+>", "", countdown)) | set("0123456789.:-/ ")
+countdown = {c for c in countdown if c.isprintable()}
+
+def build(src, dest, keep_latin=True, wght=None, only=None, rename=None):
+    """only: keep just these characters. rename: the family name to give the file; both pixel
+    fonts reserve their names, so a cut-down copy has to carry another one, and it keeps its
+    copyright and licence notes."""
     font = TTFont(source(src))
     opts = subset.Options()
     opts.flavor = "woff2"
     opts.layout_features = ["*"]
-    opts.name_IDs = [1, 2, 4, 6]
+    opts.name_IDs = [0, 1, 2, 4, 6, 13, 14] if rename else [1, 2, 4, 6]
     opts.notdef_outline = True
     opts.hinting = False
     opts.desubroutinize = True
     s = subset.Subsetter(opts)
-    wanted = chars if keep_latin else {c for c in chars if ord(c) > 0x2000 or c in " .,!?"}
+    wanted = only or (chars if keep_latin else {c for c in chars if ord(c) > 0x2000 or c in " .,!?"})
     s.populate(unicodes=[ord(c) for c in wanted])
     s.subset(font)
+    if rename:
+        for rec in font["name"].names:
+            if rec.nameID in (1, 4): rec.string = rename
+            elif rec.nameID == 6: rec.string = rename.replace(" ", "")
     if wght and "fvar" in font:                       # keep only the weights in use
         buf = io.BytesIO(); font.flavor = None; font.save(buf); buf.seek(0)
         font = instancer.instantiateVariableFont(TTFont(buf), {"wght": wght})
@@ -73,6 +90,8 @@ build("PretendardVariable.woff2", "pretendard-site.woff2", wght=(400, 800))
 build("BlackHanSans-Regular.ttf", "black-han-sans-site.woff2")
 build("NanumGothicCoding-Regular.ttf", "nanum-gothic-coding-400-site.woff2")
 build("NanumGothicCoding-Bold.ttf", "nanum-gothic-coding-700-site.woff2")
+build("PressStart2P-Regular.ttf", "pixel-digits-site.woff2", only={c for c in countdown if ord(c) < 0x80}, rename="Pixel Digits Site")
+build("neodgm.ttf", "pixel-hangul-site.woff2", only=countdown, rename="Pixel Hangul Site")   # the date's digits too
 for name in ("inter-latin.woff2", "anton-sc-latin.woff2", "geist-mono-latin.woff2"):
     (OUT / name).write_bytes(source(name).read_bytes())
     print(f"  {name:34} {(OUT / name).stat().st_size / 1024:6.1f} KB  (as is)")

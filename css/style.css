@@ -4,7 +4,7 @@
    so the whole page scales with the viewport.
    ========================================================= */
 /* The site's own font files (assets/fonts): each holds only the characters used on the page, so a
-   phone gets 7 small files from this site instead of dozens of pieces from font CDNs.
+   phone gets 9 small files from this site instead of dozens of pieces from font CDNs.
    Rebuild them with tools/build-fonts.py after adding text with new Korean characters; until
    then a missing character falls back to the CDN fonts further down each font list. */
 @font-face { font-family: "Inter Site"; src: url("../assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
@@ -17,6 +17,10 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Nanum Gothic Coding Site"; src: url("../assets/fonts/nanum-gothic-coding-400-site.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Nanum Gothic Coding Site"; src: url("../assets/fonts/nanum-gothic-coding-700-site.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+/* pixel fonts of the hero countdown; each holds only the countdown's own characters (about 1 KB).
+   Digits: Press Start 2P, the font of the poster's lettering. Hangul: Neo둥근모. */
+@font-face { font-family: "Pixel Digits Site"; src: url("../assets/fonts/pixel-digits-site.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Pixel Hangul Site"; src: url("../assets/fonts/pixel-hangul-site.woff2") format("woff2"); font-display: swap; }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -295,50 +299,71 @@ html.lenis, html.lenis body { height: auto; }
 /* countdown to departure, at the top of the hero: in the header row between the logo and the
    navbar on computers, in a row of its own right under them on phones. It is placed out of the
    header's flow, so the header keeps its size (its scroll movement is a share of its own height)
-   and it sinks and dims with the header. Ticked by the small script next to it in index.html */
+   and it sinks and dims with the header. Ticked by the small script next to it in index.html.
+   Set in the poster's own pixel lettering: solid blocks, no fine dots, which would crawl like
+   static while the header moves with the scroll. */
 .hero__countdown {
+  --num: 2.75rem;      /* size of the numbers */
+  --label: 1rem;       /* size of the Korean labels */
   position: absolute; top: 0; left: 0; right: 0; width: max-content; margin-inline: auto;
-  display: flex; align-items: flex-end; gap: 1.75rem;
-  color: var(--white); text-shadow: 0 1px 10px rgba(0,0,0,.3);
+  display: flex; align-items: center; gap: 1.75rem; min-height: 3.4rem;   /* as tall as the navbar */
+  color: var(--white);
+  font-family: "Pixel Hangul Site", var(--font); font-weight: 400;   /* the numbers get the poster's font below */
+  font-size: var(--label); line-height: 1; letter-spacing: 0; text-transform: none;
+  text-shadow: .0625em .0625em 0 rgba(0,0,0,.28);   /* small text: one font pixel down and right, hard-edged */
   animation: nav-in .8s ease-out backwards;   /* fades in with the navbar */
   transition: opacity .3s .45s;
 }
-.countdown__head { display: flex; flex-direction: column; gap: .125rem; padding-bottom: .25rem; }
-.countdown__head > .text-p { font-weight: 600; }
-.countdown__units { display: flex; gap: 1.5rem; }
-.countdown__unit { display: flex; align-items: baseline; gap: .3125rem; }
-.countdown__num {
-  font-size: 3.75rem; line-height: .9; font-weight: 700; letter-spacing: -.05em;
-  font-variant-numeric: tabular-nums;
+/* computers: whole numbers of screen pixels per font pixel, so the blocks stay sharp */
+@supports (font-size: round(1rem, 8px)) {
+  @media (width >= 1200px) { .hero__countdown { --num: round(2.75rem, 8px); --label: 16px; } }
 }
-.countdown__done { font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; }
+.hero__countdown :is(.text-p, .text-s) { font: inherit; letter-spacing: 0; }
+/* "출발까지" and the date: both in the Korean pixel font, whose digits are half as wide */
+.countdown__head { display: flex; flex-direction: column; gap: .375rem; }
+.countdown__units { display: flex; gap: 1.5rem; }
+.countdown__unit { display: flex; align-items: flex-end; gap: .375rem; }
+.countdown__label { margin-bottom: -.125em; }   /* its foot level with the number's */
+/* the numbers: the font fills the top 7/8 of its line and the poster stretches it taller, so each
+   number is stretched upward from its foot the same way, with room kept above it */
+.countdown__num {
+  display: block; font-family: "Pixel Digits Site", var(--font); font-size: var(--num); line-height: 1;
+  margin: calc(var(--num) * .175) calc(var(--num) * -.125) calc(var(--num) * -.125) 0;
+  transform: scaleY(1.2); transform-origin: 0 87.5%;
+  text-shadow: none;   /* flat white, like the poster's lettering */
+}
+.countdown__done { font-size: calc(var(--label) * 2); }
 .hero__countdown.is--done .countdown__units { display: none; }
 @media (prefers-reduced-motion: reduce) { .hero__countdown { animation: none; } }
 /* very wide, short screens (a phone on its side, ultrawide monitors): the poster's own lettering
    reaches up into the header row there, so the countdown gets the navbar's dark glass behind it */
 @media (min-aspect-ratio: 2/1) and (width > 767px) {
   .hero__countdown {
-    align-items: center; padding: .53rem 1rem; border-radius: .3125rem;
+    --num: 2rem;
+    padding: 0 1rem; border-radius: .3125rem;
     background: rgba(0,0,0,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     text-shadow: none;
   }
-  .countdown__head { padding-bottom: 0; line-height: 1.2; }
-  .countdown__num { font-size: 2.6rem; }
+}
+@supports (font-size: round(1rem, 8px)) {
+  @media (min-aspect-ratio: 2/1) and (width >= 1200px) { .hero__countdown { --num: round(2rem, 8px); } }
 }
 @media (min-aspect-ratio: 2/1) and (width > 767px) and (hover: none) {
   .hero__countdown { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.7); }
 }
 @media (width <= 767px) {
   .hero__countdown {
-    top: 100%; width: auto; margin: 0;
-    flex-direction: column; align-items: stretch; gap: .625rem;
+    --num: 2.15rem; --label: .92rem;
+    top: 100%; width: auto; margin: 0; min-height: 0;
+    flex-direction: column; align-items: stretch; gap: .75rem;
     padding-top: .875rem; border-top: 1px solid rgba(255,255,255,.55);
   }
-  .countdown__head { flex-direction: row; justify-content: space-between; align-items: baseline; padding-bottom: 0; }
-  .countdown__units { justify-content: space-between; gap: .5rem; }
-  .countdown__unit { gap: .25rem; }
-  .countdown__num { font-size: 3.25rem; }
-  .countdown__done { font-size: 1.75rem; }
+  .countdown__head { flex-direction: row; justify-content: space-between; align-items: center; }
+  .countdown__units { justify-content: space-between; gap: 0; }
+  /* the label sits under its number */
+  .countdown__unit { flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .countdown__label { margin-bottom: 0; }
+  .countdown__done { font-size: calc(var(--label) * 1.75); }
   /* the open menu covers the screen in white: the countdown steps aside, and returns as it closes */
   .menu-open .hero__countdown { opacity: 0; transition-delay: 0s; }
 }
