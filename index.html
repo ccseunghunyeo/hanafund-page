@@ -9,10 +9,11 @@
     // headings that animate in stay hidden until main.js has split them into lines, so they
     // don't show, vanish and then slide in; never hidden for more than 8s if a script fails
     document.documentElement.classList.add("reveal-pending");
-    // In-app browsers (KakaoTalk, Instagram, Facebook, Naver, Line…) show the page in a web view
-    // that grows and shrinks as the app's bars hide while you scroll; there the screen-height unit
-    // (lvh) follows it, so every section resized mid-scroll and the page jumped. In those, and
-    // wherever lvh isn't steadier than the visible height, --vh is fixed in pixels instead.
+    // Phones size their full-screen frames by the screen with the browser's bar showing (svh, see
+    // --vh in css/style.css). In-app browsers (KakaoTalk, Instagram, Facebook, Naver, Line…) show
+    // the page in a web view that grows and shrinks as the app's bars hide while you scroll; there
+    // the screen-height units follow it, so every section resized mid-scroll and the page jumped.
+    // In those, and wherever the units aren't steady, --vh is fixed in pixels instead.
     // The height follows the web view until the first touch or scroll (some apps are still sizing it while
     // the page opens), then stays put; after that only a change of width (rotation) measures again.
     (function () {
@@ -30,8 +31,8 @@
       var locked = 0, width = 0, touched = false;
       var lock = function () {
         var h = Math.max(innerHeight || 0, root.clientHeight || 0);
-        if (h < 300) return;                            // the view has no size yet: leave lvh in charge
-        if (!inApp && probe("lvh") > probe("svh") + 1) return;   // Safari & co.: lvh is already steady
+        if (h < 300) return;                            // the view has no size yet: leave the CSS unit in charge
+        if (!inApp && probe("lvh") > probe("svh") + 1) return;   // Safari & co.: svh and lvh are steady there
         width = innerWidth;
         if (Math.abs(h - locked) < 1) return;
         locked = h;

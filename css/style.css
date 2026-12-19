@@ -34,7 +34,18 @@
   --section-p: 8.75rem;
   --ease-out: cubic-bezier(.65, 0, .35, 1);
   --ease-roll: cubic-bezier(.625, .05, 0, 1);
-  --vh: 1lvh;
+  --vh: 1lvh;        /* 1% of a full-screen frame's height */
+  --bar: 0px;        /* extra height the screen gains when a phone's browser bar slides away */
+}
+/* Phones and tablets: a full-screen frame (hero, map) is as tall as the screen with the browser's
+   bar showing (svh), so everything in it is in view: the whole poster, the map's city card.
+   Sized by the taller, bar-hidden screen (lvh), the bottom of each frame sat under the bar.
+   Both units are fixed numbers, so nothing resizes while scrolling. When the bar slides away the
+   screen is --bar taller than a frame; the map's background is made that much taller to fill it.
+   In-app browsers fix --vh in pixels instead (see the script at the top of index.html), with no --bar. */
+@media (hover: none) and (pointer: coarse) {
+  :root { --vh: 1svh; --bar: calc(100lvh - 100svh); }
+  :root.vh-locked { --bar: 0px; }
 }
 @media (width <= 767px) { :root { --section-p: 5rem; } }
 
@@ -416,7 +427,9 @@ body.is--ready .hero__company { transform: none; }
    has its final height before the scripts run (2 stops: 1.7 + 2×0.7 + 0.4 = 3.5) */
 .clients__content-wrap { position: relative; height: calc(var(--vh) * 350); margin-top: calc(var(--vh) * -100); }
 .clients__content {
-  position: sticky; top: 0; height: calc(var(--vh) * 100);
+  /* the map itself also covers the strip a hidden browser bar frees up (--bar);
+     the card and the hint below stay inside the always-visible part */
+  position: sticky; top: 0; height: calc(var(--vh) * 100 + var(--bar));
   display: flex; align-items: center; justify-content: center;
 }
 /* ---- Pixel map ---- */
@@ -444,7 +457,7 @@ body.is--ready .hero__company { transform: none; }
 .sea-label { position: absolute; translate: -50% -50%; color: rgba(102,230,255,.55); font-size: .75em; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
 
 .map__banner {
-  position: absolute; right: 1.25rem; bottom: 1.25rem; z-index: 10;
+  position: absolute; right: 1.25rem; bottom: calc(1.25rem + var(--bar)); z-index: 10;
   width: 31.25rem; max-width: calc(100% - 2.5rem);
   padding: 1.25rem; border-radius: .625rem;
   color: var(--black); background: var(--white); text-align: left;
@@ -460,11 +473,11 @@ body.is--ready .hero__company { transform: none; }
 }
 .map__meta { color: #888; }
 .map__hint {
-  position: absolute; left: 50%; bottom: 1.5rem; translate: -50% 0; z-index: 6;
+  position: absolute; left: 50%; bottom: calc(1.5rem + var(--bar)); translate: -50% 0; z-index: 6;
   color: #666; transition: opacity .4s;
 }
 @media (width <= 767px) {
-  .map__banner { left: 1rem; right: 1rem; bottom: 1rem; width: auto; max-width: none; padding: 1rem; border-radius: .3125rem; }
+  .map__banner { left: 1rem; right: 1rem; bottom: calc(1rem + var(--bar)); width: auto; max-width: none; padding: 1rem; border-radius: .3125rem; }
   /* inactive labels: hidden but still laid out (and out of the tap area), so showing one when the
      trip reaches its city costs no page relayout mid-scroll */
   .marker:not(.is--active) .marker__label { visibility: hidden; position: absolute; left: 100%; }
