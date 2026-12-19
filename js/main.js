@@ -153,6 +153,7 @@ function heroIntro() {
 const CITIES = [
   { name: "카이로",       lon: 31.24, lat: 30.04, stop: true },
   { name: "알렉산드리아", lon: 29.92, lat: 31.20, stop: true },
+  { name: "바하리야 사막", lon: 28.87, lat: 28.35, stop: true },   // Bahariya, in the Western Desert
   { name: "시내산",      lon: 33.97, lat: 28.54 },
   { name: "룩소르",       lon: 32.64, lat: 25.69 },
   { name: "아스완",       lon: 32.90, lat: 24.09 },

@@ -429,8 +429,8 @@ body.is--ready .hero__company { transform: none; }
 }
 /* media sits behind the sticky title, so they overlap while you scroll */
 /* height = (INTRO + stops × STEP + HOLD) screens from heroScroll in js/main.js; set here too so the page
-   has its final height before the scripts run (2 stops: 1.7 + 2×0.7 + 0.4 = 3.5) */
-.clients__content-wrap { position: relative; height: calc(var(--vh) * 350); margin-top: calc(var(--vh) * -100); }
+   has its final height before the scripts run (3 stops: 1.7 + 3×0.7 + 0.4 = 4.2) */
+.clients__content-wrap { position: relative; height: calc(var(--vh) * 420); margin-top: calc(var(--vh) * -100); }
 .clients__content {
   /* the map itself also covers the strip a hidden browser bar frees up (--bar);
      the card and the hint below stay inside the always-visible part */
