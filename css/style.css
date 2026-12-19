@@ -221,7 +221,12 @@ html.lenis, html.lenis body { height: auto; }
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
-@media (width <= 767px) { .hero { padding: 1rem; } }
+@media (width <= 767px) {
+  /* phones: the hero is only as tall as what it holds: the header and countdown (11.5rem), then the
+     poster (as wide as the screen, 800x558). Stretched to the full screen it left a tall band of
+     empty sky between the two. Never taller than the screen itself. */
+  .hero { padding: 1rem; min-height: min(calc(var(--vh) * 100), calc(100vw * 558 / 800 + 11.5rem)); }
+}
 
 .hero__inner { display: contents; }
 .hero__overlay { position: absolute; inset: 0; z-index: 3; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; }

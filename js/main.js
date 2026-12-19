@@ -397,7 +397,14 @@ function initMap() {
     const k = Math.cos((27 * Math.PI) / 180);
     const spanX = (VIEW.lon1 - VIEW.lon0) * k, spanY = VIEW.lat1 - VIEW.lat0;
     const scale = Math.min(W / spanX, H / spanY) * (isMobile ? 1.15 : 1.0);
-    const vx = (W - spanX * scale) / 2, vy = (H - spanY * scale) / 2;
+    const vx = (W - spanX * scale) / 2;
+    let vy = (H - spanY * scale) / 2;
+    // phones held upright: the screen is taller than the terrain data, which left an empty black
+    // band above the map (and a hard line where the data ends). There the map sits at the top of
+    // its frame instead of the middle, its northern edge just out of view, so it follows the hero
+    // directly and the space below it is the city card's.
+    const north = (D.lat1 - VIEW.lat1) * scale;       // terrain reaching above the framed area
+    if (isMobile && vy - north > 0) vy = north - 0.1 * scale;
     proj = (lon, lat) => [vx + (lon - VIEW.lon0) * k * scale, vy + (VIEW.lat1 - lat) * scale];
     const [ox, oy] = proj(D.lon0, D.lat1);
     gridToPx = { ox, oy, cw: D.step * k * scale, ch: D.step * scale };
@@ -823,12 +830,14 @@ function heroScroll() {
     // Phones without CSS scroll timelines (iOS 18 and before, some in-app browsers): the same
     // moves, eased over SCRUB seconds. Tied straight to the finger they arrive a frame late and
     // stutter; eased, they glide after the page instead.
-    const st = { trigger: clients, start: "top bottom", end: "top top", scrub: SCRUB };
+    // clamp: on phones the hero is shorter than the screen, so the black section is already in
+    // view at the top of the page; these still begin with the first scroll, not part-way through
+    const st = { trigger: clients, start: "clamp(top bottom)", end: "top top", scrub: SCRUB };
     // hero content sinks while the black section slides over it, and dims
     gsap.to(".hero__top", { yPercent: 80, ease: "none", scrollTrigger: st });
     // parallax in whole pixels only, so the dither dots stay even while scrolling
     gsap.to(".hero__bg", {
-      y: () => innerHeight * 0.3, ease: "none", scrollTrigger: { ...st },
+      y: () => hero.offsetHeight * 0.3, ease: "none", scrollTrigger: { ...st },
       modifiers: { y: (v) => Math.round(parseFloat(v)) + "px" },
     });
     gsap.to(overlay, { opacity: 1, ease: "none", scrollTrigger: { ...st } });
