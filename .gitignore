@@ -3,6 +3,7 @@
 assets/*.jpg
 assets/*.JPG
 assets/shopping list/
+assets/foods/
 
 # font build leftovers (tools/build-fonts.py)
 .fontcache/

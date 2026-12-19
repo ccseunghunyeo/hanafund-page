@@ -1101,12 +1101,27 @@ const PRODUCTS = [
   },
 ];
 
-// Food sold on site at the main fundraising (1월 17일 & 24일), shown under its own subtitle below
-// the products. Same fields as PRODUCTS (name, desc, price, images, fit, date, badge); leave out
-// "order", since it is sold on the day. While the list is empty the section says 메뉴 준비 중.
-const FOODS = [
-  // { name: "…", desc: "…", price: "5,000원", images: ["assets/products/….jpg"], fit: "cover" },
+// Food sold on site at the main fundraising, shown under its own subtitle below the products,
+// one group per day. To change a day's menu, edit its "items"; the names must match FOOD_PHOTOS.
+const FOOD_DAYS = [
+  { date: "1월 17일", items: ["과일모찌", "고구마칩", "밀크티", "쌍화차", "커피", "양파 장아찌"] },
+  { date: "1월 24일", items: ["떠먹는 케이크", "사라다빵", "호두정과", "쌍화차", "커피", "영양제"] },
 ];
+// Each food's photo, by name (a food sold on both days is listed once). A list of several shows
+// them side by side; fit: "product" shows packaging whole on white instead of filling the frame.
+// A food with no photo here shows "사진 준비 중".
+const FOOD_PHOTOS = {
+  "과일모찌": { images: [] },   // photo to come
+  "고구마칩": { images: ["assets/products/food-sweet-potato-chips.jpg"] },
+  "밀크티": { images: ["assets/products/food-milk-tea.jpg"] },
+  "쌍화차": { images: ["assets/products/food-ssanghwa-tea.jpg"] },
+  "커피": { images: ["assets/products/food-coffee.jpg"] },
+  "양파 장아찌": { images: ["assets/products/onion-jangajji.jpg"] },
+  "떠먹는 케이크": { images: ["assets/products/food-spoon-cake.jpg"] },
+  "사라다빵": { images: ["assets/products/food-salad-bread.jpg"] },
+  "호두정과": { images: ["assets/products/food-walnut-jeonggwa.jpg"] },
+  "영양제": { images: ["assets/products/meta-balance.png", "assets/products/heavytox-chlorophyll.png", "assets/products/age365.png"], fit: "product" },
+};
 
 /* ---------- Ordering: form -> your Google Sheet (via Google Apps Script), pay by bank transfer ---------- */
 // Paste the web-app URL from Apps Script here (see apps-script/README.md). Leave "" until then.
@@ -1362,9 +1377,35 @@ function initShop() {
 
   select(0);
 
-  // second list: the main fundraising's food, sold on site
-  const foodTrack = document.getElementById("food-track");
-  if (foodTrack) foodTrack.replaceChildren(...(FOODS.length ? FOODS.map(card) : [el("p", "shop__empty", "메뉴 준비 중입니다.")]));
+  // second list: the main fundraising's food, sold on site. One group per day: a bar with the
+  // date, then small tiles (photo + name). The reveal attributes are picked up by initReveals.
+  const daysEl = document.getElementById("food-days");
+  const foodTile = (name) => {
+    const { images = [], fit } = FOOD_PHOTOS[name] || {};
+    const tile = el("figure", "fcard");
+    const media = el("div", "fcard__media" + (fit === "product" ? " fcard__media--product" : ""));
+    images.forEach((src) => {
+      const img = el("img");
+      img.src = src; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+      media.append(img);
+    });
+    if (!images.length) media.append(el("span", "pcard__empty text-s", "사진 준비 중"));
+    tile.append(media, el("figcaption", "fcard__name", name));
+    return tile;
+  };
+  if (daysEl) daysEl.replaceChildren(...FOOD_DAYS.map((day) => {
+    const group = el("section", "fday");
+    group.setAttribute("aria-label", day.date + " 현장 판매 음식");
+    const head = el("div", "fday__head");
+    const date = el("h4", "fday__date", day.date);
+    date.setAttribute("data-reveal", "");
+    head.append(date, el("span", "fday__tag", "현장 판매"));
+    const grid = el("div", "fday__grid");
+    grid.setAttribute("data-reveal-items", "");
+    grid.append(...day.items.map(foodTile));
+    group.append(head, grid);
+    return group;
+  }));
 }
 
 /* ---------- Mobile menu ---------- */
